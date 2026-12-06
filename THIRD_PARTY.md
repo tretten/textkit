@@ -1,58 +1,40 @@
 # Third-party notices
 
-TextKit распространяется под MIT. Ниже всё чужое, что входит в приложение или
-скачивается им по явному действию человека, с лицензией и тем, где оно лежит.
+TextKit is MIT licensed. This file lists third-party code and data that ship in the app, and models the app downloads when you ask it to.
 
-Порядок: сначала то, что лежит в бандле, потом то, что приложение скачивает.
+## 1. whisper.cpp (Whisper speech recognition)
 
----
-
-## 1. whisper.cpp — распознавание речи (движок Whisper)
-
-<https://github.com/ggml-org/whisper.cpp>, лицензия MIT, исходники — `vendor/whisper.cpp`.
-Собирается в приложение статически.
+<https://github.com/ggml-org/whisper.cpp>, MIT License. Linked statically from `vendor/whisper.cpp`.
 
 ```
 MIT License
 Copyright (c) 2023-2026 The ggml authors
-… (полный текст: vendor/whisper.cpp/LICENSE)
+(full text: vendor/whisper.cpp/LICENSE)
 ```
 
-Модель Whisper (`ggml-*.bin`) в приложение НЕ входит: её скачивает человек в
-настройках. Веса Whisper — OpenAI, MIT, репозиторий
-<https://huggingface.co/ggerganov/whisper.cpp>.
+Whisper models (`ggml-*.bin`) are not bundled. You download them in the settings from <https://huggingface.co/ggerganov/whisper.cpp>. The Whisper weights are by OpenAI, MIT License.
 
-## 2. FluidAudio — распознавание речи (движок Parakeet)
+## 2. FluidAudio (Parakeet speech recognition)
 
-<https://github.com/FluidInference/FluidAudio>, лицензия Apache-2.0, исходники —
-`vendor/FluidAudio`, собранные артефакты — `vendor/fluidaudio-prebuilt`. Собственные
-сторонние зависимости FluidAudio перечислены в `vendor/FluidAudio/ThirdPartyLicenses`.
+<https://github.com/FluidInference/FluidAudio>, Apache License 2.0. Linked statically from `vendor/fluidaudio-prebuilt`. FluidAudio's own third-party dependencies are listed in its repository under `ThirdPartyLicenses`.
 
 ```
 Apache License, Version 2.0
-… (полный текст: vendor/FluidAudio/LICENSE)
+(full text: https://github.com/FluidInference/FluidAudio/blob/main/LICENSE)
 ```
 
-## 3. Модель Parakeet (NVIDIA) — скачивается по действию человека
+## 3. Parakeet models (NVIDIA), downloaded on request
 
-Модель распознавания речи **NVIDIA Parakeet TDT** в CoreML-порте FluidInference.
-В приложение не входит: скачивается из настроек по кнопке, напрямую с HuggingFace
-штатным загрузчиком FluidAudio (вариант v3). Своего зеркала у TextKit нет.
+NVIDIA Parakeet TDT speech recognition models, ported to Core ML by FluidInference. They are not bundled. You download them in the settings, directly from Hugging Face:
 
-- Базовая модель: **NVIDIA**, лицензия **CC-BY-4.0**.
-- CoreML-порт: **FluidInference**, та же лицензия.
+- Parakeet v3: through FluidAudio's own downloader.
+- Parakeet Ultra: from <https://huggingface.co/FluidInference/parakeet-ultra-coreml>.
 
-Атрибуция обязательна по условиям CC-BY-4.0 и указана также в окне «О программе».
+The base models are by NVIDIA, licensed CC BY 4.0. The Core ML ports are by FluidInference under the licenses stated in their repositories. CC BY 4.0 requires attribution, which is also shown in the app's About section.
 
-> Если будет добавлена потоковая модель Nemotron (`nvidia/nemotron-3.5-asr-streaming-0.6b`
-> и её CoreML-порт), лицензия у неё другая — **OpenMDW-1.1** (Linux Foundation), и
-> сюда нужно положить её текст отдельным разделом плюс сохранить copyright/origin-нотисы.
+## 4. Language data (Russian and English trigrams and word lists)
 
-## 4. Языковые данные (триграммы и словари RU/EN)
-
-Файлы `Sources/TextKit/Resources/trigrams_ru.json`, `trigrams_en.json`,
-`words_ru.json`, `words_en.json` взяты из проекта **keyswitcher**
-(<https://github.com/graninilya/keyswitcher>), лицензия MIT.
+`Sources/TextKit/Resources/trigrams_ru.json`, `trigrams_en.json`, `words_ru.json` and `words_en.json` come from keyswitcher (<https://github.com/graninilya/keyswitcher>), MIT License.
 
 ```
 MIT License
@@ -69,14 +51,15 @@ furnished to do so, subject to the following conditions:
 The above copyright notice and this permission notice shall be included in all
 copies or substantial portions of the Software.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND...
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 ```
 
-> На будущее: можно сгенерировать собственную триграммную модель из открытого
-> корпуса (wordfreq / FrequencyWords), чтобы не зависеть от внешних данных. Тогда
-> этот раздел можно убрать. Пока используем keyswitcher-данные (MIT это разрешает).
+## 5. Apple frameworks
 
-## 5. Системные фреймворки Apple
-
-AppKit, Carbon (Text Input Services), CoreGraphics, IOKit, AVFoundation, Speech,
-Translation и прочие — часть macOS, отдельной атрибуции не требуют.
+AppKit, Carbon (Text Input Services), CoreGraphics, IOKit, AVFoundation, Speech, Translation, FoundationModels and other system frameworks are part of macOS and need no separate notice.

@@ -1,50 +1,69 @@
-# TextKit
+<h1 align="center">TextKit</h1>
 
-> **Раскладка и голос.**
-> Бесплатный open-source помощник для macOS. Чинит текст, набранный не в той раскладке, и набирает текст голосом. Распознавание речи работает на твоём Mac.
+<p align="center">
+  <img src="logo.png" width="128" alt="TextKit icon">
+</p>
 
-Набрал `ghbdtn` вместо `привет`? TextKit молча всё расколдует, прямо во время набора или по границе слова. Не угадал: поправь хоткеем. Откатить можно последнее слово, последние N слов или всё, что набрано за последние T секунд. Есть автозамена сокращений и голосовой набор.
+<p align="center">
+A macOS menu bar app for people who type in more than one language. It fixes text typed in the wrong keyboard layout and lets you dictate, with or without translation. Speech recognition and layout fixing run on your Mac.
+</p>
 
-## Чем отличается
+<p align="center">
+  <a href="https://github.com/tretten/textkit/releases/latest/download/TextKit.dmg">
+    <img src="download-macos.svg" width="260" alt="Download for macOS">
+  </a>
+</p>
 
-- 🧼 **Не трогает буфер обмена.** Исправленный текст печатается напрямую, буфер обмена не меняется.
-- 🎙 **Голосовой набор на устройстве.** Whisper или Parakeet (Neural Engine) работают на твоём Mac: зажал хоткей, продиктовал, отпустил, текст появился на месте.
-- 🌐 **Перевод набранного.** ⌃⌥T переводит выделенный текст RU↔EN и ставит перевод на его место. Перевод идёт через Apple Translation на устройстве, нужна macOS 15 или новее.
-- ⏪ **Окно отката.** Не только последнее слово, а N слов, фраза или время. Один хоткей.
-- ✍️ **Автозамена.** Набрал сокращение, нажал пробел или Enter, получил письмо, подпись или любую фразу. Раскладка и регистр не важны.
-- 📊 **Статистика диктовки.** Серия дней, темп речи в словах в минуту, надиктованные слова и сэкономленное время. Хранятся только числа.
-- 🗂 **Режимы диктовки.** У каждого режима свой хоткей и свои правила. Режим можно выбрать по приложению или по слову в начале фразы.
-- 🚫 **Исключения.** Программы, в которых раскладку трогать не надо, и спорные слова, где победителя выбираешь ты.
-- 🔒 **Приватность.** См. раздел ниже.
+The interface is available in English, Russian, Portuguese (Brazil) and Spanish.
 
-## Приватность
+## Features
 
-TextKit не следит за тобой. Нет телеметрии, аналитики, проверки обновлений и отправки отзывов. Всё, что ты печатаешь и диктуешь, обрабатывается на твоём Mac, пока ты не включил облачный ИИ.
+**Keyboard layout**
+- Automatic correction of words typed in the wrong layout (Russian ↔ English). A word is fixed once you finish it.
+- Manual fix with a hotkey. It can convert the whole typed phrase.
+- Instant layout switch on Caps Lock, without the system delay. Shift+Caps Lock still turns on capitals. Optionally, the Caps Lock light shows the current language.
+- Exceptions and ambiguous word pairs, so words that are valid in both layouts are left alone.
 
-В сеть TextKit выходит только в трёх случаях, и все три запускаешь ты:
+**Voice input**
+- Hold or press a hotkey and speak. Text is inserted in the language you spoke.
+- A separate translation hotkey: dictate in one language, get the text in another. Any language pair that Apple Translation supports works (Portuguese → Russian, Russian → Spanish, and so on).
+- Speech recognition models run on the device: Parakeet (Core ML, Neural Engine) or Whisper (whisper.cpp). You download the one you want from the settings.
+- Text rules after dictation: spoken punctuation, numbers as digits, spacing, paragraphs.
+- Extra dictation modes, with their own hotkeys or picked by app or trigger word. They can clean up text with AI: Apple Intelligence on the Mac, Ollama or LM Studio locally, or a cloud provider (OpenAI, Anthropic, Groq, OpenRouter, or any OpenAI-compatible URL) with your own key.
+- Dictation history, encrypted on disk, with optional saved audio and a password.
 
-- **Модель распознавания речи** (Whisper или Parakeet) скачивается с huggingface.co, когда ты нажимаешь «Скачать».
-- **Языковой пакет перевода** загружает macOS, когда ты его запрашиваешь.
-- **Облачный ИИ** (OpenAI, Anthropic, Groq, OpenRouter или свой адрес, совместимый с OpenAI) работает, только если ты включил его и ввёл ключ. Тогда текст диктовки уходит выбранному провайдеру. Ключ хранится в Связке ключей.
+**Other**
+- Translate selected text in place with a hotkey (⌃⌥T, Russian ↔ English).
+- Snippets: short abbreviations expand into longer text.
 
-Ollama и LM Studio работают по локальному адресу на этом Mac.
+## Privacy
 
-Пока TextKit запущен, в Мониторинге системы видны два процесса TextKit. Второй спит. Он нужен, чтобы вернуть действие клавиши 🌐, если основная программа аварийно завершится. Подробности есть в разделе «Приватность» самого приложения.
+There are no accounts, no analytics and no update checks. TextKit goes online only in these cases:
 
-## Требования
+- You click Download for a speech recognition model. Models come from huggingface.co.
+- You download an Apple Translation language pack. macOS downloads it.
+- You turn on a cloud AI provider and enter a key. The dictated text is then sent to that provider. Keys are stored in the Keychain.
 
-- macOS 14 или новее, Apple Silicon (сборка только под arm64).
-- Для перевода через Apple Translation нужна macOS 15 или новее.
-- Xcode Command Line Tools и cmake (нужен для whisper.cpp).
+Ollama and LM Studio run on your Mac.
 
-## Сборка из исходников
+## Requirements
 
-TextKit ставится сборкой из исходников. Внешние зависимости кладутся в `vendor/`, эта папка в `.gitignore`. Их код в репозиторий не входит.
+- macOS 14 or later on Apple Silicon (the build is arm64 only).
+- macOS 15 or later for translation (Apple Translation).
+- Xcode Command Line Tools and cmake to build.
+
+## Install
+
+Download `TextKit.dmg` with the button above, open it and drag TextKit to Applications. The app is signed with a Developer ID and notarized by Apple. On first launch TextKit asks for the permissions below.
+
+## Building from source
+
+Dependencies go into `vendor/`, which is not part of the repository.
+
+**whisper.cpp**
 
 ```bash
 mkdir -p vendor && cd vendor
-
-# whisper.cpp: распознавание речи
 git clone https://github.com/ggml-org/whisper.cpp
 cd whisper.cpp
 cmake -B build-macos14 -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0 -DCMAKE_BUILD_TYPE=Release \
@@ -54,30 +73,36 @@ cmake --build build-macos14 -j
 cd ../..
 ```
 
-⚠️ Флаг `CMAKE_OSX_DEPLOYMENT_TARGET=14.0` обязателен. Без него cmake берёт версию системы, на которой идёт сборка, и на macOS 14 приложение не запустится: dyld не найдёт символ до старта `main()`.
+Keep `CMAKE_OSX_DEPLOYMENT_TARGET=14.0`. Without it the library targets the macOS version you build on, and the app will not launch on older systems.
 
-**FluidAudio** (Parakeet на Neural Engine): нужна готовая статическая сборка в `vendor/fluidaudio-prebuilt/`, то есть файл `libFluidAudio.a` и папки `Modules/` и `include/`. Скрипт сборки её не создаёт. Собери библиотеку из исходников [FluidAudio](https://github.com/FluidInference/FluidAudio) и положи результат в эту папку.
+**FluidAudio** (Parakeet)
 
-Затем из корня репозитория:
+Build [FluidAudio](https://github.com/FluidInference/FluidAudio) as a static library and put the result in `vendor/fluidaudio-prebuilt/`: `libFluidAudio.a`, `Modules/` and `include/`. The build script does not do this for you and stops with an error if the folder is missing.
+
+**The app**
 
 ```bash
-bash build-app.sh
+./build-app.sh
 ```
 
-Скрипт собирает `TextKit.app` в корне репозитория и подписывает его ad-hoc. macOS привязывает доступы (Универсальный доступ, микрофон) к пути и подписи приложения, поэтому после переноса их придётся выдать заново.
+This produces `TextKit.app` in the repository root. To build somewhere else, set `TEXTKIT_BUILD_APP=/path/TextKit.app`. `./install-local.sh` quits a running TextKit and replaces `/Applications/TextKit.app` with the new build.
 
-`install-local.sh` нужен разработчику: он собирает dev-сборку и заменяет ею `/Applications/TextKit.app`. Обычному пользователю он не нужен.
+**Signing.** The script signs with a certificate named "TextKit Dev" if your keychain has one, and falls back to ad-hoc signing otherwise. With ad-hoc signing macOS treats every build as a new app, so you will have to grant permissions again after each rebuild. A self-signed code signing certificate named "TextKit Dev" (Keychain Access → Certificate Assistant) avoids that.
 
-## Авторы
+## Permissions
 
-**Ivan Smetanin**: идея, продукт, руки и все опечатки в этом репозитории.
+- **Accessibility**: to read and fix what you type.
+- **Input Monitoring**: only for the Caps Lock light.
+- **Microphone**: for voice input.
 
-**Claude (Anthropic)**: соавтор кода. Единственный участник проекта, который физически не способен набрать «ghbdtn», поэтому ему и доверили это чинить.
+## Tests
 
-Да, программу для исправления человеческого ввода писали человек и нейросеть: один печатает с ошибками, второй не печатает вообще. Вместе выходит одна полноценная клавиатура. Ирония замечена, задокументирована и оставлена в проде.
+```bash
+bash Tools/voice-rules-test.sh
+```
 
-## Лицензия
+Checks the text rules applied after dictation.
 
-MIT, см. [LICENSE](LICENSE). Сторонние компоненты и их лицензии перечислены в [THIRD_PARTY.md](THIRD_PARTY.md).
+## License
 
-Бесплатно для всех, кто живёт на нескольких раскладках. А если в остальной галактике тоже мучаются с кракозябрами, то и для них.
+MIT, see [LICENSE](LICENSE). Third-party components and their licenses are listed in [THIRD_PARTY.md](THIRD_PARTY.md).
