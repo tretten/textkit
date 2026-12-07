@@ -200,6 +200,13 @@ if [ ! -f "$FA/libFluidAudio.a" ] || [ ! -d "$FA/Modules" ] || [ ! -d "$FA/inclu
   echo "⚠️  FluidAudio не найден: нужны $FA/libFluidAudio.a, $FA/Modules и $FA/include. См. README, раздел «Сборка»."
   exit 1
 fi
+# Sparkle (автообновления): динамический фреймворк. Линкуем + rpath на Contents/Frameworks,
+# куда сам фреймворк копируется ниже и переподписывается.
+SPARKLE="vendor/sparkle"
+if [ ! -d "$SPARKLE/Sparkle.framework" ]; then
+  echo "⚠️  Sparkle не найден: нужен $SPARKLE/Sparkle.framework. См. README, раздел «Building from source»."
+  exit 1
+fi
 swiftc -O Sources/TextKit/*.swift \
   -o "$APP/Contents/MacOS/TextKit" \
   -swift-version 5 -target arm64-apple-macos14.0 \
@@ -213,10 +220,11 @@ swiftc -O Sources/TextKit/*.swift \
   -framework AppKit -framework Carbon -framework ServiceManagement -framework ApplicationServices -framework IOKit \
   -framework AVFoundation -framework CoreAudio -framework AudioToolbox -framework Metal -framework MetalKit -framework Accelerate -framework CoreML \
   -framework SwiftUI -Xlinker -weak_framework -Xlinker Translation -Xlinker -weak_framework -Xlinker FoundationModels \
+  -F "$SPARKLE" -framework Sparkle \
   -Xlinker -rpath -Xlinker @executable_path/../Frameworks
 
 # ── Universal (Intel): второй проход под x86_64 + lipo. Включается TEXTKIT_UNIVERSAL=1
-#    (release.sh включает всегда; dev-сборки по умолчанию arm64-only — вдвое быстрее).
+#    (по умолчанию arm64-only — вдвое быстрее; release.sh пробрасывает переменную как есть).
 #    x86-срез: whisper из build-x86 (GGML_NATIVE=OFF + AVX2-бейзлайн, БЕЗ Metal — CPU/Accelerate),
 #    БЕЗ FluidAudio (arm64-only статика; Swift-код компилирует Intel-заглушки по #if arch).
 if [ "${TEXTKIT_UNIVERSAL:-}" = "1" ]; then
@@ -240,6 +248,7 @@ if [ "${TEXTKIT_UNIVERSAL:-}" = "1" ]; then
     -framework AppKit -framework Carbon -framework ServiceManagement -framework ApplicationServices -framework IOKit \
     -framework AVFoundation -framework CoreAudio -framework AudioToolbox -framework Accelerate -framework CoreML \
     -framework SwiftUI -Xlinker -weak_framework -Xlinker Translation -Xlinker -weak_framework -Xlinker FoundationModels \
+    -F "$SPARKLE" -framework Sparkle \
     -Xlinker -rpath -Xlinker @executable_path/../Frameworks
   lipo -create "$APP/Contents/MacOS/.TextKit-arm64" "$APP/Contents/MacOS/.TextKit-x86" \
        -output "$APP/Contents/MacOS/TextKit"
@@ -325,6 +334,15 @@ if [ "${TEXTKIT_RELEASE:-}" != "1" ]; then
   /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName TextKit Dev" "$APP/Contents/Info.plist" 2>/dev/null || true
   /usr/libexec/PlistBuddy -c "Delete :MDItemKeywords" "$APP/Contents/Info.plist" 2>/dev/null || true
   echo "  dev: bundle id → app.textkit.dev (TCC изолирован от боевой), Spotlight-ключи сняты"
+else
+  # Лента и ключ Sparkle — только у релиза. Без SUFeedURL апдейтер не заводится (Updater.swift),
+  # иначе прод-DMG перезаписал бы dev-копию. Приватный ключ лежит в связке ключей сборщика
+  # (generate_keys --account textkit), сюда идёт публичный.
+  PB=/usr/libexec/PlistBuddy; PL="$APP/Contents/Info.plist"
+  $PB -c "Add :SUFeedURL string https://github.com/tretten/textkit/releases/latest/download/appcast.xml" "$PL"
+  $PB -c "Add :SUPublicEDKey string OxV/DgZuX46FHYQ9m8QDTOvE8Rb+9Z7pbSw+w2vottA=" "$PL"
+  $PB -c "Add :SUVerifyUpdateBeforeExtraction bool true" "$PL"
+  echo "  release: Sparkle-лента $($PB -c 'Print :SUFeedURL' "$PL")"
 fi
 
 # Подпись. Два режима:
@@ -341,7 +359,29 @@ else
   CS_OPTS="--timestamp=none"
 fi
 
-# Подписываем приложение.
+# Sparkle.framework внутрь бандла (ditto сохраняет симлинки версий) и переподпись вложенных частей
+# ИЗНУТРИ НАРУЖУ, до подписи приложения и без --deep (частый источник отказов нотаризации).
+# XPC-сервисы сохраняют свои entitlements. Dev без сертификата «TextKit Dev» — ad-hoc, как и само
+# приложение ниже.
+mkdir -p "$APP/Contents/Frameworks"
+ditto "$SPARKLE/Sparkle.framework" "$APP/Contents/Frameworks/Sparkle.framework"
+FW="$APP/Contents/Frameworks/Sparkle.framework"; FV="$FW/Versions/B"
+sign_nested() {
+  if [ "${TEXTKIT_RELEASE:-}" = "1" ]; then codesign -f -s "$SIGN_ID" $CS_OPTS "$@"; return; fi
+  codesign -f -s "$SIGN_ID" $CS_OPTS "$@" 2>/dev/null && return 0
+  codesign -f -s - "$@" 2>/dev/null
+}
+if sign_nested --preserve-metadata=entitlements "$FV/XPCServices/Downloader.xpc" \
+  && sign_nested --preserve-metadata=entitlements "$FV/XPCServices/Installer.xpc" \
+  && sign_nested "$FV/Updater.app" \
+  && sign_nested "$FV/Autoupdate" \
+  && sign_nested "$FW"; then
+  echo "  Sparkle.framework встроен и переподписан"
+else
+  echo "  ⚠️  ОШИБКА переподписи Sparkle ($SIGN_ID)"; exit 1
+fi
+
+# Подписываем приложение (после вложенных — печатает бандл целиком).
 if codesign --force --sign "$SIGN_ID" --entitlements "$ENT" $CS_OPTS "$APP" 2>/dev/null; then
   echo "  подпись: «$SIGN_ID» + entitlements"
 elif [ "${TEXTKIT_RELEASE:-}" = "1" ]; then

@@ -99,9 +99,18 @@ enum L10n {
         "menu.paste":     [.ru: "Вставить",     .en: "Paste"],
         "menu.selectAll": [.ru: "Выделить всё", .en: "Select All"],
         "menu.close":     [.ru: "Закрыть окно", .en: "Close Window"],
+        "menu.about":     [.ru: "О программе TextKit", .en: "About TextKit"],
+        "menu.hide":      [.ru: "Скрыть TextKit", .en: "Hide TextKit"],
+        "menu.hideOthers":[.ru: "Скрыть остальные", .en: "Hide Others"],
+        "menu.showAll":   [.ru: "Показать все", .en: "Show All"],
+        "menu.file":      [.ru: "Файл", .en: "File"],
+        "menu.window":    [.ru: "Окно", .en: "Window"],
+        "menu.minimize":  [.ru: "Свернуть", .en: "Minimize"],
+        "menu.zoom":      [.ru: "Изменить масштаб", .en: "Zoom"],
+        "menu.front":     [.ru: "Все окна — на передний план", .en: "Bring All to Front"],
         "sec.switching":  [.ru: "Переключение", .en: "Switching"],
         "sec.exceptions": [.ru: "Исключения",   .en: "Exceptions"],
-        "sec.snippets":   [.ru: "Автозамена",   .en: "Snippets"],
+        "sec.snippets":   [.ru: "Текст и перевод", .en: "Text & Translation"],
         "amb.title":  [.ru: "Кто побеждает",
                        .en: "Who wins"],
         "amb.sub":     [.ru: "Эти слова набираются одними и теми же клавишами и существуют в обоих языках. Мы не можем угадать за тебя: кто-то пишет «versus» каждый день, кто-то — «мы» в каждом втором предложении. Выбери, что должно получаться.",
@@ -121,7 +130,6 @@ enum L10n {
         "amb.hint":    [.ru: "Выбор сильнее всех встроенных правил — он попадает в исключения. Слово, которого тут нет, всегда можно добавить вручную на странице «Исключения».",
                        .en: "Your choice outranks every built-in rule — it goes into exceptions. A pair that isn't listed can always be added by hand on the Exceptions page."],
 
-        "sec.translate":  [.ru: "Перевод",      .en: "Translate"],
         "sec.privacy":    [.ru: "Приватность",  .en: "Privacy"],
         "sec.general":    [.ru: "Общие",        .en: "General"],
         "sec.about":      [.ru: "О программе",   .en: "About"],
@@ -154,7 +162,7 @@ enum L10n {
         "snip.pickCombo": [.ru: "Сочетание", .en: "Shortcut"],
         "snip.pickCustom":[.ru: "Назначить свою…", .en: "Set your own…"],
         // Выбор сниппета по хоткею (задача 17, 06.08.2026)
-        "snip.pickHint":  [.ru: "Нажмите сочетание — появится список, дальше цифра 1-9. Удобно для того, что не хочется вешать на аббревиатуру: длинные команды, реквизиты, шаблоны писем. Нулевой строкой в списке стоит последняя диктовка, если её есть чем вставить.", .en: "Press the shortcut for a list, then a digit 1-9. Handy for what you would rather not bind to an abbreviation: long commands, bank details, letter templates. The zeroth row is the last dictation, whenever there is one to insert."],
+        "snip.pickHint":  [.ru: "Нажмите сочетание — появится список, дальше цифра от 1 до 9. Нулевой строкой в списке стоит последняя диктовка, если её есть чем вставить.", .en: "Press the shortcut for a list, then a digit from 1 to 9. The zeroth row is the last dictation, whenever there is one to insert."],
         "snip.pickTip":   [.ru: "цифра вставит · Esc закроет", .en: "a digit inserts · Esc closes"],
         "snip.pickTipMore":[.ru: "цифра · ⇧цифра · ⌘цифра вставят, дальше мышью · Esc закроет", .en: "digit · ⇧digit · ⌘digit insert, the rest by mouse · Esc closes"],
         "snip.pickEmpty": [.ru: "Список автозамен пуст", .en: "The snippet list is empty"],
@@ -540,6 +548,18 @@ enum L10n {
         "hist.opacityHint":[.ru: "⌃-клик: настроить", .en: "⌃-click: configure"],
         "audio.micFallback":[.ru: "Микрофон", .en: "Microphone"],
         "switch.trig":    [.ru: "Срабатывание", .en: "Triggers"],
+        "switch.manualSec": [.ru: "Вручную", .en: "Manually"],
+        "switch.advSec":  [.ru: "Дополнительно", .en: "Advanced"],
+        "text.sub":       [.ru: "Перевод выделенного, автозамена, заготовки, вставка и правка.", .en: "Translation of selected text, autoreplace, text snippets, pasting and fixes."],
+        "voice.modes":    [.ru: "Режимы диктовки", .en: "Dictation modes"],
+        "voice.modesSub": [.ru: "Чистка речи, ИИ, свои инструкции для приложений", .en: "Speech cleanup, AI, custom instructions per app"],
+        "voice.modesOpen":[.ru: "Открыть…", .en: "Open…"],
+        "modes.back":     [.ru: "‹ Голосовой набор", .en: "‹ Voice input"],
+        "led.title": [.ru: "Индикатор языка", .en: "Language indicator"],
+        "switch.soundSec": [.ru: "Звук", .en: "Sound"],
+        "priv.secNet": [.ru: "Когда выходит в сеть", .en: "When it goes online"],
+        "priv.secGuard": [.ru: "Второй процесс", .en: "The second process"],
+        "modes.secLists": [.ru: "Списки", .en: "Lists"],
         "switch.trigAfter":[.ru: "После слова", .en: "After a word"],
         "key.space":      [.ru: "Пробел", .en: "Space"],
         "key.enter":      [.ru: "Enter",  .en: "Enter"],
@@ -573,7 +593,7 @@ enum L10n {
                                 .en: "Always switch to this layout when you go into the app. Handy where hotkeys only work in Latin (DaVinci Resolve and friends). We switch on entry; if you change the layout yourself inside, we leave it alone. Dash means do not touch."],
         "exc.addApp":     [.ru: "Добавить программу…", .en: "Add app…"],
         "exc.fromRunning":[.ru: "Из запущенных…", .en: "From running…"],
-        "exc.title":      [.ru: "Исключения", .en: "Exceptions"],
+        "exc.title":      [.ru: "Слова-исключения", .en: "Word exceptions"],
         // ⚠️ ТЕКСТ ПЕРЕПИСАН 04.08.2026 ВМЕСТЕ С МЕХАНИКОЙ. Раньше слова назывались «образцом», хотя
         // на деле были декорацией: настоящая защита сидела в глобальном списке, и удаление чипа
         // ничего не меняло. Теперь это обычные исключения, и подпись говорит именно это.
@@ -603,7 +623,7 @@ enum L10n {
         "learn.clear":    [.ru: "Очистить", .en: "Clear"],
         "learn.toast":    [.ru: "Запомнил: больше не трогаю «%@»", .en: "Got it — leaving «%@» alone from now on"],
 
-        "snip.title":     [.ru: "Автозамена", .en: "Snippets"],
+        "snip.title":     [.ru: "Автозамена", .en: "Autoreplace"],
         "snip.expandOn":  [.ru: "Разворачивать по клавише", .en: "Expand on key"],
         "snip.disabled":  [.ru: "Автозамена отключена — не выбрана ни одна клавиша разворота.",
                            .en: "Snippets are off — no expansion key selected."],
@@ -616,20 +636,20 @@ enum L10n {
         "snip.add":       [.ru: "Добавить", .en: "Add"],
 
         "priv.title":     [.ru: "Не звонит домой", .en: "Doesn't phone home"],
-        "priv.body":      [.ru: "TextKit не следит за тобой. Ни телеметрии, ни аналитики, ни проверки обновлений, ни кейлоггинга. Всё, что ты печатаешь и диктуешь, обрабатывается на твоём Mac, пока ты сам не включил облачный ИИ.",
-                           .en: "TextKit doesn't track you. No telemetry, no analytics, no update checks, no keylogging. Everything you type and dictate is processed on your Mac, unless you turn on cloud AI yourself."],
+        "priv.body":      [.ru: "TextKit не следит за тобой. Ни телеметрии, ни аналитики, ни кейлоггинга. Всё, что ты печатаешь и диктуешь, обрабатывается на твоём Mac, пока ты сам не включил облачный ИИ.",
+                           .en: "TextKit doesn't track you. No telemetry, no analytics, no keylogging. Everything you type and dictate is processed on your Mac, unless you turn on cloud AI yourself."],
         // ⚠️ ТЕКСТ РАСХОДИЛСЯ С САЙТОМ, И НЕ В ПОЛЬЗУ ЧЕСТНОСТИ (аудит, 05.08.2026). Здесь стояло «только
         // в двух случаях: модель и обновления», а страница приватности перечисляет ЧЕТЫРЕ повода. Не
         // хватало ровно того, где наружу уходит содержимое: отправки отзыва вместе с хвостом лога.
         // Обещание, сказанное двумя разными числами в двух местах, перестаёт быть обещанием.
-        "priv.body2":     [.ru: "TextKit выходит в сеть только в трёх случаях, и все три запускаешь ты. Скачать модель распознавания речи (Whisper или Parakeet) с huggingface.co: это делается по кнопке «Скачать». Скачать языковой пакет перевода: его загружает сама macOS, когда ты запрашиваешь. Облачный ИИ: если ты его включил и ввёл ключ, текст диктовки уходит выбранному провайдеру (OpenAI, Anthropic, Groq, OpenRouter или свой адрес, совместимый с OpenAI). Ключ хранится в связке ключей. Ollama и LM Studio работают по локальному адресу на этом Mac.",
-                           .en: "TextKit goes online in three cases, and you start all three. Downloading a speech model (Whisper or Parakeet) from huggingface.co, when you press Download. Downloading a translation language pack: macOS fetches it when you ask. Cloud AI: if you turn it on and enter a key, dictated text goes to the provider you chose (OpenAI, Anthropic, Groq, OpenRouter, or your own OpenAI-compatible address). The key is stored in the Keychain. Ollama and LM Studio run on this Mac and never leave it."],
+        "priv.body2":     [.ru: "TextKit выходит в сеть только в четырёх случаях, и каждый включаешь ты. Скачать модель распознавания речи (Whisper или Parakeet) с huggingface.co: это делается по кнопке «Скачать». Скачать языковой пакет перевода: его загружает сама macOS, когда ты запрашиваешь. Облачный ИИ: если ты его включил и ввёл ключ, текст диктовки уходит выбранному провайдеру (OpenAI, Anthropic, Groq, OpenRouter или свой адрес, совместимый с OpenAI). Ключ хранится в связке ключей. Ollama и LM Studio работают по локальному адресу на этом Mac. Проверка обновлений: если ты разрешил, раз в сутки TextKit спрашивает github.com, нет ли новой версии, и скачивает её оттуда же.",
+                           .en: "TextKit goes online in four cases, and you turn on each of them. Downloading a speech model (Whisper or Parakeet) from huggingface.co, when you press Download. Downloading a translation language pack: macOS fetches it when you ask. Cloud AI: if you turn it on and enter a key, dictated text goes to the provider you chose (OpenAI, Anthropic, Groq, OpenRouter, or your own OpenAI-compatible address). The key is stored in the Keychain. Ollama and LM Studio run on this Mac and never leave it. Update checks: if you allowed them, once a day TextKit asks github.com whether a newer version exists and downloads it from there."],
         "priv.guardNoSlap":[.ru: "Вместе с TextKit всю его сессию работает второй спящий процесс с тем же именем. Это сторож системного состояния: он возвращает действие клавиши 🌐, если основная программа завершится аварийно. Пока функция не используется, он ничего не меняет и просто ждёт. В сеть не ходит, ввод не записывает, твоего в нём нет ничего.",
                            .en: "A second sleeping process with the same name runs for the whole TextKit session. It guards system state by restoring the 🌐 key action if the main app exits abnormally. While that feature is unused it changes nothing and simply waits. It never goes online or records input."],
         "priv.foot":      [.ru: "Спокойно. Без облачного ИИ всё остаётся на твоём Mac.", .en: "Calm. Without cloud AI, it all stays on your Mac."],
         "gen.title":      [.ru: "Общие", .en: "General"],
-        "gen.sub":        [.ru: "Язык интерфейса, автозапуск и доступ к системе.",
-                           .en: "Interface language, launch at login, and system access."],
+        "gen.sub":        [.ru: "Язык, оформление, автозапуск, значок в строке меню и быстрые действия.",
+                           .en: "Language, appearance, launch at login, the menu bar icon and quick actions."],
         // ⚠️ ЗАГОЛОВОК НАЗЫВАЕТ ДЕЙСТВИЕ, А НЕ ВЫГОДУ (отзыв в Instagram Direct, 01.08.2026).
         // Женщина написала: «У меня до приложения клавиатура переключалась нажатием Caps Lock. Её же
         // я хотела установить клавишей переключения раскладки в приложении, но не получилось».
@@ -639,7 +659,6 @@ enum L10n {
         // оно уехало в подзаголовок, а в заголовок встала клавиша.
         // Правило имён T44 сохранено: настройка меняет только раскладку → начинается с «Менять
         // раскладку». Caps Lock назван в подзаголовке ДОСЛОВНО — именно это слово люди ищут глазами.
-        "is.title":       [.ru: "Менять раскладку без задержки", .en: "Change layout without the delay"],
         "is.enable":      [.ru: "Менять раскладку без задержки", .en: "Change layout without the delay"],
         "is.enableSub":   [.ru: "У системного переключения есть заметная пауза. Здесь язык меняется сразу, своей клавишей: Caps Lock, 🌐 или любой комбинацией. Набранное не трогаем, это только раскладка, отдельно от ручного исправления слова.",
                            .en: "The system's own switch has a noticeable pause. This one changes the language at once, with a key of your choice: Caps Lock, 🌐 or any shortcut. Your text isn't touched, it's only the layout, separate from fixing a word by hand."],
@@ -819,6 +838,11 @@ enum L10n {
         "voice.hotkey":   [.ru: "Хоткей диктовки", .en: "Dictation hotkey"],
         "voice.trHotkey": [.ru: "Хоткей перевода", .en: "Translation hotkey"],
         "voice.trTarget": [.ru: "Переводить на", .en: "Translate into"],
+        "voice.grpTranslate": [.ru: "Перевод диктовки", .en: "Dictation translation"],
+        "voice.trSub": [.ru: "Скажите фразу на любом языке: вставится её перевод. Отдельная кнопка запускает диктовку сразу с переводом.",
+                        .en: "Say a phrase in any language and its translation is inserted. A separate key starts dictation already set to translate."],
+        "tr.voiceLinkSub": [.ru: "Переводить можно и голос: хоткей и язык перевода диктовки — в «Голосовом наборе».", .en: "You can translate speech too: set the dictation translation hotkey and language in Voice Input."],
+        "tr.voiceLinkBtn": [.ru: "Открыть «Голосовой набор»", .en: "Open Voice Input"],
         "voice.hkTest":   [.ru: "Проверить", .en: "Test"],
         "voice.hkTestPrompt": [.ru: "Нажми свой хоткей диктовки…", .en: "Press your dictation hotkey…"],
         "voice.hkTestOk": [.ru: "✓ Хоткей работает", .en: "✓ Hotkey works"],
@@ -924,8 +948,8 @@ enum L10n {
                           .en: "Hold and talk, release to finish"],
         "root.voiceKeyHelp":[.ru: "Нажмите выбранную клавишу и говорите. Речь распознаётся прямо на этом маке: звук никуда не отправляется, интернет не нужен. Готовый текст печатается туда, где стоит курсор, в любой программе, даже там, где системной диктовки нет.\n\nЗапись заканчивается отпусканием клавиши или вторым нажатием — это выбирается в подробных настройках, в разделе «Голосовой набор». Там же живут язык, модель распознавания и то, что делать с текстом после: убирать ли точку в конце, нажимать ли Enter, добавлять ли пробел.\n\nПока идёт запись, у курсора висит плашка «Слушаю»: по ней видно, что микрофон открыт. Escape обрывает запись, и ничего не вставляется.\n\nПервая диктовка после запуска чуть медленнее остальных: модель загружается в память. Дальше текст появляется почти сразу.",
                           .en: "Press the key you picked and talk. Speech is recognised on this Mac: the audio goes nowhere and no internet is needed. The finished text is typed wherever the caret is, in any app, including the ones the system dictation ignores.\n\nRecording ends either when you release the key or on a second press — that is a choice in the full settings, under «Voice input». The language, the recognition model and what happens to the text afterwards (strip the final period, press Enter, add a space) live there too.\n\nWhile it records, a «Listening» plaque sits by the caret so you can see the microphone is open. Escape aborts the recording and inserts nothing.\n\nThe first dictation after launch is a little slower: the model is loading into memory. After that the text shows up almost at once."],
-        "root.trHelp":   [.ru: "Выделите текст в поле ввода и нажмите сочетание: перевод встанет ровно на место оригинала. Направление определяется само по тексту, русский становится английским и наоборот.\n\nПереводит сама macOS своим встроенным движком, поэтому текст не уходит в интернет и всё работает без сети. Нужен языковой пакет «русский ↔ английский»: если он не скачан, поставьте его в подробных настройках, в разделе «Перевод». Система разок спросит подтверждение.\n\nРаботает там, где можно печатать. Текст «только для чтения» на веб-странице заменить нечем, поэтому там сочетание промолчит. Нужна macOS 15 или новее.",
-                          .en: "Select text in an editable field and press the shortcut: the translation lands exactly where the original was. The direction is picked from the text itself, Russian becomes English and the other way round.\n\nmacOS translates it with its own built-in engine, so nothing leaves the machine and it works offline. The «Russian ↔ English» language pack is required: if it is not there yet, install it in the full settings, under «Translate». The system will ask for confirmation once.\n\nIt works wherever you can type. Read-only text on a web page has nothing to replace, so there the shortcut stays silent. Requires macOS 15 or newer."],
+        "root.trHelp":   [.ru: "Выделите текст в поле ввода и нажмите сочетание: перевод встанет ровно на место оригинала. Направление определяется само по тексту, русский становится английским и наоборот.\n\nПереводит сама macOS своим встроенным движком, поэтому текст не уходит в интернет и всё работает без сети. Нужен языковой пакет «русский ↔ английский»: если он не скачан, поставьте его в подробных настройках, в разделе «Текст и перевод». Система разок спросит подтверждение.\n\nРаботает там, где можно печатать. Текст «только для чтения» на веб-странице заменить нечем, поэтому там сочетание промолчит. Нужна macOS 15 или новее.",
+                          .en: "Select text in an editable field and press the shortcut: the translation lands exactly where the original was. The direction is picked from the text itself, Russian becomes English and the other way round.\n\nmacOS translates it with its own built-in engine, so nothing leaves the machine and it works offline. The «Russian ↔ English» language pack is required: if it is not there yet, install it in the full settings, under «Text & Translation». The system will ask for confirmation once.\n\nIt works wherever you can type. Read-only text on a web page has nothing to replace, so there the shortcut stays silent. Requires macOS 15 or newer."],
         "root.trSub":    [.ru: "Выделите текст и нажмите сочетание: перевод встанет на место оригинала",
                           .en: "Select some text and press the combo: the translation replaces the original"],
         // Порядок подстановок: расколдовано, надиктовано.
@@ -1166,7 +1190,7 @@ enum L10n {
         "modes.testWorking": [.ru: "Обрабатываю…", .en: "Processing…"],
         "modes.testResult": [.ru: "Результат теста (никуда не вставлен)", .en: "Test result (not inserted anywhere)"],
         "modes.testShort": [.ru: "Слишком коротко: скажите фразу подлиннее.", .en: "Too short: say a longer phrase."],
-        "modes.testNoModel": [.ru: "Нет модели распознавания: скачайте её в разделе «Голосовой ввод».", .en: "No recognition model: download one in Voice input."],
+        "modes.testNoModel": [.ru: "Нет модели распознавания: скачайте её в разделе «Голосовой набор».", .en: "No recognition model: download one in Voice input."],
         "modes.testNoMic": [.ru: "Нет доступа к микрофону.", .en: "No microphone access."],
         "modes.presetDesc.clean": [.ru: "Пунктуация и заглавные, без паразитов и оговорок, слова те же", .en: "Punctuation and capitals, no fillers or slips, same words"],
         "modes.presetDesc.lively": [.ru: "Живо и по-разговорному, короткими фразами", .en: "Casual and lively, short sentences"],
@@ -1217,7 +1241,6 @@ enum L10n {
         // Регистр не задаём: sectionTitle сам поднимает через eyebrowLabel(t.uppercased()).
         "voice.grpMic":       [.ru: "Микрофон", .en: "Microphone"],
         "voice.grpDictation": [.ru: "Диктовка", .en: "Dictation"],
-        "voice.grpHistory":   [.ru: "История", .en: "History"],
         "voice.outputGroup": [.ru: "Как вставлять текст", .en: "How the text is inserted"],
         "voice.outputOpen":  [.ru: "Настроить", .en: "Configure"],
         "voice.othersN":     [.ru: "Показать все модели (%d)", .en: "Show all models (%d)"],
@@ -1360,18 +1383,18 @@ enum L10n {
         "voice.history":  [.ru: "Хранить историю", .en: "Keep history"],
         "voice.historySub":[.ru: "Зашифровано, остаётся на этом Mac", .en: "Encrypted, stays on this Mac"],
         // Захват буфера обмена в ту же историю (задача 228). Выключен по умолчанию. Тумблер живёт
-        // в «Общих» (решение автора 04.09.2026: в голосовом наборе ему не место), остальные настройки
-        // истории остаются в голосовом наборе, и подсказка под тумблером говорит, где их искать.
+        // в «Приватности» вместе с остальной историей (с 07.12.2026; до этого — в «Общих», решение
+        // автора 04.09.2026: в голосовом наборе ему не место).
         "gen.history":         [.ru: "История", .en: "History"],
         "gen.clipHistory":     [.ru: "Запоминать скопированный текст", .en: "Remember copied text"],
         "gen.clipHistorySub":  [.ru: "Выключено по умолчанию. Только текст, зашифровано, остаётся на этом Mac",
                                 .en: "Off by default. Text only, encrypted, stays on this Mac"],
-        "gen.clipHistoryNeedsHistory":[.ru: "Сначала включите «Хранить историю» в разделе «Голосовой набор»",
-                                       .en: "Turn on “Keep history” in the “Voice input” section first"],
+        "gen.clipHistoryNeedsHistory":[.ru: "Сначала включите «Хранить историю» выше",
+                                       .en: "Turn on “Keep history” above first"],
         "gen.clipHistoryHelp": [.ru: "Всё, что вы копируете как текст, попадает в общую историю рядом с диктовками, и поиск ищет по обоим сразу. Не записывается: пока где-то открыто поле пароля, то, что менеджеры паролей помечают как секрет, а также файлы, картинки и форматирование. Собственные служебные операции TextKit с буфером в историю не попадают. Срок хранения, пароль на историю и очистка общие.",
                                 .en: "Everything you copy as text lands in the shared history next to dictations, and search covers both at once. Not recorded: anything while a password field is open somewhere, entries password managers mark as secret, plus files, images and formatting. TextKit's own clipboard housekeeping never lands here. Retention, the history password and clearing are shared."],
-        "gen.historyHint":     [.ru: "Скопированный текст попадает в ту же историю, что и диктовки: меню значка → «История диктовки и буфера…». Срок хранения, пароль на историю и запись голоса настраиваются в разделе «Голосовой набор» → «История».",
-                                .en: "Copied text lands in the same history as dictations: menu icon → “Dictation and clipboard history…”. Retention, the history password and audio recording are set in “Voice input” → “History”."],
+        "gen.historyHint":     [.ru: "Скопированный текст попадает в ту же историю, что и диктовки: меню значка → «История диктовки и буфера…».",
+                                .en: "Copied text lands in the same history as dictations: menu icon → “Dictation and clipboard history…”."],
         // Сокращение срока хранения (ревью 24.09.2026): без вопроса промах мышью стирал историю.
         "voice.retShrink.title":  [.ru: "Записей старше нового срока: %d", .en: "Entries older than the new period: %d"],
         "voice.retShrink.msg":    [.ru: "Они удалятся сразу вместе с записью голоса, и вернуть их будет нельзя. Расшифровки файлов останутся.",
@@ -1453,7 +1476,7 @@ enum L10n {
         "hist.saveAudioFailed":[.ru: "Не удалось сохранить аудио", .en: "The audio could not be saved"],
         "hist.showInFinder":[.ru: "Показать сохранённый файл в Finder", .en: "Show the saved file in Finder"],
         "hist.del":       [.ru: "Удалить", .en: "Delete"],
-        "hist.settings":  [.ru: "Настройки голосового набора", .en: "Voice settings"],
+        "hist.settings":  [.ru: "Настройки истории", .en: "History settings"],
         "hist.lock.toggle":   [.ru: "Пароль на историю", .en: "History password"],
         "hist.lock.toggleSub": [.ru: "Спрошу пароль при открытии окна истории",
                           .en: "I will ask for a password when the history window opens"],
@@ -1486,7 +1509,6 @@ enum L10n {
         // Вложение к отзыву (задача 191, 05.09.2026).
         "menu.voiceHistory":[.ru: "История диктовки и буфера…", .en: "Dictation and clipboard history…"],
         "menu.copyLast":  [.ru: "Скопировать последнюю диктовку", .en: "Copy last dictation"],
-        "voice.grpDuck":  [.ru: "Пока вы диктуете", .en: "While you dictate"],
         "voice.duck":     [.ru: "Приглушать звук на время диктовки", .en: "Turn the volume down while dictating"],
         "voice.duckSub":  [.ru: "Музыка и видео не будут вас перекрикивать", .en: "Music and video stop talking over you"],
         "voice.duckHelp": [.ru: "Пока идёт запись, громкость системы плавно убавляется, а после неё так же плавно возвращается на прежнее место. Если вы покрутите её сами во время диктовки, мы не станем спорить и оставим ваше значение. Паузу медиа мы намеренно не жмём: клавиша паузы уходит в то приложение, которое система считает главным, а когда открыты вкладка с видео, музыка и созвон, угадать это нельзя.",
@@ -1553,6 +1575,11 @@ enum L10n {
         "menu.autoOff":   [.ru: "авто выкл", .en: "auto off"],
         "menu.auto":      [.ru: "Авто-переключение", .en: "Auto-switch"],
         "menu.settings":  [.ru: "Настройки…", .en: "Settings…"],
+        "menu.checkUpdates": [.ru: "Проверить обновления…", .en: "Check for Updates…"],
+        "upd.auto":       [.ru: "Проверять обновления автоматически", .en: "Check for updates automatically"],
+        "upd.autoSub":    [.ru: "Раз в сутки спрашивает github.com, нет ли новой версии. Уходят только IP и номер версии",
+                           .en: "Once a day asks github.com for a newer version. Only your IP and the version number are sent"],
+        "upd.check":      [.ru: "Проверить сейчас", .en: "Check Now"],
         "menu.quit":      [.ru: "Выйти", .en: "Quit"],
         // Без «⚠︎» в тексте: с 30.07 у пункта есть цветной значок-треугольник (MenuBarController.icon).
         // ⚠️ ДВА РАЗНЫХ ПУНКТА ВМЕСТО ОДНОГО (репорт #71). Раньше здесь был единственный

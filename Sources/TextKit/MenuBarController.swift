@@ -24,6 +24,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     /// Старт диктовки из быстрого действия (задача 21).
     var onQuickDictate: (() -> Void)?
     var onToggleAuto: ((Bool) -> Void)?
+    var onCheckUpdates: (() -> Void)?
     var onQuit: (() -> Void)?
     /// ⌥-клик по значку: скрытая запись звонка (задача 230).
     var onToggleCallRecording: (() -> Void)?
@@ -653,6 +654,16 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
         menu.addItem(.separator())
 
+        // Отдельной группой от «Настроек»: у их системной шестерёнки своя колонка под иконку.
+        if Updater.isAvailable {   // dev-сборка не обновляется
+            let upd = NSMenuItem(title: L10n.t("menu.checkUpdates"), action: #selector(checkUpdatesItem), keyEquivalent: "u")
+            upd.keyEquivalentModifierMask = []
+            upd.target = self
+            upd.image = icon("arrow.down.circle")
+            menu.addItem(upd)
+            addLayoutTwins(of: upd, keyCode: 32)   // u
+        }
+
         let report = NSMenuItem(title: L10n.t("menu.report"), action: #selector(reportProblem), keyEquivalent: "r")
         report.keyEquivalentModifierMask = []
         report.target = self
@@ -781,6 +792,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         if let uid = s.representedObject as? String { settings.voiceMicUID = uid; buildMenu() }
     }
     @objc private func openSettings() { onOpenSettings?() }
+    @objc private func checkUpdatesItem() { onCheckUpdates?() }
     @objc private func showVoiceHistory() { onShowVoiceHistory?() }
 
     /// «Скопировать последнюю диктовку» (задача T40).

@@ -142,7 +142,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         _ = AppHealth.launchedAt   // ленивый static let: «потрогать» на старте, иначе аптайм в первом
                                    // багрепорте всегда «0с» и разбор уходит в ложную ветку
-        installMainMenu()   // меню Edit (Cmd+V/C/X/A/Z) — иначе в текстовых полях не работает вставка
+        _ = Updater.controller   // Sparkle стартует здесь; в dev-сборке без ленты — nil
+        Self.installMainMenu()   // меню Edit (Cmd+V/C/X/A/Z) — иначе в текстовых полях не работает вставка
+        NotificationCenter.default.addObserver(forName: .textkitLanguageChanged, object: nil, queue: .main) { _ in
+            Self.installMainMenu()   // язык UI сменили в настройках: строка меню тоже на новом
+        }
         syncProcessLanguage()   // системные диалоги (кнопки NSAlert, панели файлов) — на языке приложения
         // Один объединённый сторож живёт всю сессию приложения, даже когда обе его аренды пусты.
         // READY включает exact NOTE_EXIT watcher и receipt-first SPU recovery; если он не готов,
@@ -181,6 +185,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         // Меню показывает паузу, значит обязано перерисоваться, когда она началась или кончилась.
         Pause.onChange = { [weak self] in self?.menuBar.refreshAfterPauseChange() }
+        menuBar.onCheckUpdates = { Updater.checkNow() }
         menuBar.onQuit = { NSApp.terminate(nil) }
         menuBar.onToggleCallRecording = { CallRecorder.shared.toggle() }   // скрытая запись звонка (230)
         menuBar.openMenuForShot()   // TEXTKIT_MENUSHOT=1: сам открывает меню под снимок, иначе молчит
@@ -244,7 +249,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         // Dev-помощник: запуск с --settings[=snippets] сразу открывает Настройки (на нужном разделе).
         if let arg = CommandLine.arguments.first(where: { $0.hasPrefix("--settings") }) {
-            let sec: SettingsSection? = arg.contains("snippets") ? .snippets
+            let sec: SettingsSection? = arg.contains("snippets") || arg.contains("text") ? .text
                                       : arg.contains("ambiguous") ? .ambiguous
                                       : arg.contains("voice") ? .voice : nil
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in self?.openSettings(section: sec) }
@@ -589,7 +594,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.4 * Double(i + 1)) {
                         kbLog("DUMP: section \(i) \(name)")
                         self.settingsWC?.dump(section: i, to: "/tmp/kb_\(name).pdf")
-                        if i == names.count - 1 {
+                    }
+                }
+                // Подстраницы (в меню строк нет) снимаем отдельно, после основных разделов.
+                let subs: [SettingsSection] = [.ambiguous, .modes]
+                for (k, sub) in subs.enumerated() {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4 * Double(names.count + k + 1)) {
+                        self.settingsWC?.dumpSubpage(sub, to: "/tmp/kb_\(String(describing: sub)).png")
+                        if k == subs.count - 1 {
                             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { NSApp.terminate(nil) }
                         }
                     }
@@ -605,7 +617,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 // ⚠️ ИНДЕКСЫ СЧИТАЕМ, А НЕ ПИШЕМ РУКАМИ: раньше здесь стояли номера позапрошлого
                 // порядка разделов, и после перестановки (задача 61) снимок «Голоса» показывал бы
                 // чужой раздел. Тот же урок, что этажом выше в TEXTKIT_DUMP.
-                let want: [SettingsSection] = [.switching, .voice, .privacy, .snippets]
+                let want: [SettingsSection] = [.switching, .voice, .privacy, .text]
                 let secs: [(Int, String)] = want.compactMap { s in
                     SettingsSection.sidebarCases.firstIndex(of: s).map { ($0, String(describing: s)) }
                 }
@@ -1094,21 +1106,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
-    private func installMainMenu() {
+    @objc func showSettingsFromMenu(_ sender: Any?) { openSettings() }
+    @objc func checkForUpdatesFromMenu(_ sender: Any?) { Updater.checkNow() }
+
+    /// Стандартная строка меню: TextKit / Файл / Правка / Окно. Видна, пока у нас есть значок в Dock
+    /// (DockPresence переводит в .regular и переустанавливает меню: иначе AppKit оставляет в строке
+    /// меню только имя приложения). Пункты без target идут по цепочке ответчиков до окна или делегата.
+    static func installMainMenu() {
         let main = NSMenu()
+        func submenu(_ title: String) -> NSMenu {
+            let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+            let menu = NSMenu(title: title)
+            item.submenu = menu
+            main.addItem(item)
+            return menu
+        }
 
-        let appItem = NSMenuItem()
-        main.addItem(appItem)
-        let appMenu = NSMenu()
-        appItem.submenu = appMenu
-        appMenu.addItem(withTitle: L10n.t("menu.quit"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        let closeItem = NSMenuItem(title: L10n.t("menu.close"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
-        appMenu.addItem(closeItem)
+        let app = submenu("TextKit")
+        app.addItem(withTitle: L10n.t("menu.about"), action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        if Updater.isAvailable {
+            app.addItem(withTitle: L10n.t("menu.checkUpdates"), action: #selector(AppDelegate.checkForUpdatesFromMenu(_:)), keyEquivalent: "")
+        }
+        app.addItem(.separator())
+        app.addItem(withTitle: L10n.t("menu.settings"), action: #selector(AppDelegate.showSettingsFromMenu(_:)), keyEquivalent: ",")
+        app.addItem(.separator())
+        app.addItem(withTitle: L10n.t("menu.hide"), action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        let hideOthers = NSMenuItem(title: L10n.t("menu.hideOthers"), action: #selector(NSApplication.hideOtherApplications(_:)), keyEquivalent: "h")
+        hideOthers.keyEquivalentModifierMask = [.command, .option]
+        app.addItem(hideOthers)
+        app.addItem(withTitle: L10n.t("menu.showAll"), action: #selector(NSApplication.unhideAllApplications(_:)), keyEquivalent: "")
+        app.addItem(.separator())
+        app.addItem(withTitle: L10n.t("menu.quit"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
 
-        let editItem = NSMenuItem()
-        main.addItem(editItem)
-        let edit = NSMenu(title: L10n.t("menu.edit"))
-        editItem.submenu = edit
+        let file = submenu(L10n.t("menu.file"))
+        file.addItem(withTitle: L10n.t("menu.close"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+
+        let edit = submenu(L10n.t("menu.edit"))
         edit.addItem(withTitle: L10n.t("menu.undo"), action: Selector(("undo:")), keyEquivalent: "z")
         let redo = NSMenuItem(title: L10n.t("menu.redo"), action: Selector(("redo:")), keyEquivalent: "z")
         redo.keyEquivalentModifierMask = [.command, .shift]
@@ -1119,7 +1152,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         edit.addItem(withTitle: L10n.t("menu.paste"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
         edit.addItem(withTitle: L10n.t("menu.selectAll"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
 
+        let window = submenu(L10n.t("menu.window"))
+        window.addItem(withTitle: L10n.t("menu.minimize"), action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        window.addItem(withTitle: L10n.t("menu.zoom"), action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
+        window.addItem(.separator())
+        window.addItem(withTitle: L10n.t("menu.front"), action: #selector(NSApplication.arrangeInFront(_:)), keyEquivalent: "")
+
         NSApp.mainMenu = main
+        NSApp.windowsMenu = window
     }
 
     private func openSettings(section: SettingsSection? = nil) {
@@ -1129,7 +1169,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func openVoiceHistory() {
         if historyWC == nil {
             historyWC = VoiceHistoryWindowController()
-            historyWC?.onOpenVoiceSettings = { [weak self] in self?.openSettings(section: .voice) }
+            historyWC?.onOpenVoiceSettings = { [weak self] in self?.openSettings(section: .privacy) }
         }
         historyWC?.show()
     }

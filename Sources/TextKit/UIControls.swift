@@ -341,14 +341,14 @@ enum HotkeyGuard {
         /// ⚠️ Появился 07.09.2026 вместе с восьмым слотом. До него плашка «Одна клавиша на два
         /// действия» открывала ВСЕГДА раздел переключения (`AppDelegate.warnHotkeyClashOnce`), и это
         /// было верно ровно для двух слотов из семи: сниппеты, вставку без форматирования и смену
-        /// регистра настраивают в «Автозамене», диктовку и вставку последней диктовки — в «Голосе».
+        /// регистра (и перевод выделенного, с 07.12.2026) настраивают в «Тексте», диктовку и вставку последней диктовки — в «Голосе».
         /// То есть человек по кнопке из предупреждения попадал не туда, где чинить.
         var settingsSection: SettingsSection {
             switch self {
             case .convert, .instant:                  return .switching
             case .voice, .pasteDictation:             return .voice
-            case .translate:                          return .translate
-            case .snippet, .plainPaste, .caseChange:  return .snippets
+            case .translate:                          return .text
+            case .snippet, .plainPaste, .caseChange:  return .text
             case .voiceMode:                          return .modes
             }
         }

@@ -54,31 +54,34 @@ enum DS {
 }
 
 enum SettingsSection: Int, CaseIterable {
-    /// ⚠️ ПОРЯДОК ЭТОГО СПИСКА И ЕСТЬ ПОРЯДОК ЛЕВОГО МЕНЮ (задача 61, план 0.4).
-    /// Сверху вниз читается как история: сначала оба двигателя со своими исключениями, потом мелкие
-    /// функции, потом система, потом «про нас». Голосовой набор стоит третьим, а не пятым: это
-    /// второй двигатель приложения и первая тема по числу отзывов (21 из 73 содержательных).
+    /// ⚠️ ПОРЯДОК ЭТОГО СПИСКА И ЕСТЬ ПОРЯДОК ЛЕВОГО МЕНЮ. Пересобран 07.12.2026 по задачам человека,
+    /// а не по устройству приложения: «раскладка сама» → «не мешало в программе X» → «диктовать» →
+    /// «работать с текстом» → «внешний вид и запуск» → «приватность и данные» → «про программу».
+    /// Девять пунктов стали семью: «Перевод» ушёл в «Текст» (оба работают с выделенным текстом),
+    /// «Режимы» стали подстраницей «Голосового набора» (это постобработка диктовки).
     /// `rawValue` нигде не сохраняется, поэтому переставлять здесь безопасно.
-    case switching, exceptions, ambiguous, voice, modes, snippets, translate, general, privacy, about
+    case switching, exceptions, ambiguous, voice, modes, text, general, privacy, about
 
-    /// Что показываем в левом меню. «Спорные слова» — подстраница «Исключений» (кнопка внутри):
-    /// в меню это был бы одиннадцатый пункт ради списка, который открывают раз в жизни.
-    ///
-    /// В простом режиме отсюда уходят ещё и разделы, в которых после фильтра не осталось ничего,
-    /// кроме заголовков. «Приватность» и «О программе» остаются ВСЕГДА: там не настройки, а
-    /// обещание и сведения о программе, и прятать их не от чего.
-    /// ⚠️ ФИЛЬТРА БОЛЬШЕ НЕТ (15.08.2026). Пока простой режим был отбором строк поверх тех же девяти
-    /// разделов, из списка приходилось выбрасывать разделы, где после фильтра оставались одни
-    /// заголовки. Теперь простой режим это ОТДЕЛЬНЫЙ корневой экран без бокового меню, а сайдбар
-    /// существует только в подробном, где показывается всё.
-    static var sidebarCases: [SettingsSection] { allCases.filter { $0 != .ambiguous } }
+    /// Подстраница живёт внутри родителя: в меню строки у неё нет, подсвечен родитель. «Спорные
+    /// слова» открывают раз в жизни, «Режимы» это глубокая настройка диктовки: отдельными пунктами
+    /// меню они только раздували бы список.
+    var parent: SettingsSection? {
+        switch self {
+        case .ambiguous: return .exceptions
+        case .modes:     return .voice
+        default:         return nil
+        }
+    }
+
+    /// ⚠️ ФИЛЬТРА ПРОСТОГО РЕЖИМА БОЛЬШЕ НЕТ (15.08.2026): простой режим это отдельный корневой
+    /// экран без бокового меню, а сайдбар существует только в подробном, где показывается всё.
+    static var sidebarCases: [SettingsSection] { allCases.filter { $0.parent == nil } }
     var l10nKey: String {
         switch self {
         case .switching: return "sec.switching"
         case .exceptions: return "sec.exceptions"
         case .ambiguous:  return "sec.ambiguous"
-        case .snippets:   return "sec.snippets"
-        case .translate:  return "sec.translate"
+        case .text:       return "sec.snippets"
         case .voice:      return "sec.voice"
         case .modes:      return "sec.modes"
         case .general:    return "sec.general"
@@ -91,8 +94,7 @@ enum SettingsSection: Int, CaseIterable {
         case .switching: return "keyboard"
         case .exceptions: return "tag"
         case .ambiguous:  return "arrow.left.arrow.right"
-        case .snippets:   return "wand.and.stars"
-        case .translate:  return "character.bubble"
+        case .text:       return "wand.and.stars"
         case .voice:      return "mic"
         case .modes:      return "heart.text.square.fill"
         case .general:    return "gearshape"
@@ -144,6 +146,15 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     /// Теперь знак, имя и версия рисуются поверх содержимого в одних и тех же координатах, а оба
     /// режима просто оставляют под них место.
     private let brandBlock = NSStackView()
+    /// Подложка под шапкой простого экрана. Шапка висит поверх прокрутки, и без подложки статистика
+    /// проезжала прямо под логотипом и кнопками окна (автор 07.12). Размытие, как у тулбаров macOS;
+    /// нижний край ровно там, где в покое начинается первая карточка, так что в покое её не видно.
+    private let headerBackdrop: NSVisualEffectView = {
+        let v = NSVisualEffectView()
+        v.material = .windowBackground; v.blendingMode = .withinWindow; v.state = .followsWindowActiveState
+        v.translatesAutoresizingMaskIntoConstraints = false
+        return v
+    }()
     /// Ссылка перехода между режимами. Одна, коралловая, по центру под шапкой (автор 15.08:
     /// «две кнопки не нужны… такая же ссылка, как „Поддержать проект“, только оранжевая»).
     /// Тумблер режима: выключен это простые настройки, включён подробные.
@@ -167,6 +178,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         versionShown = visible
         if visible {
             ver.isHidden = false
+            let animated = animated && !Motion.reduced
             ver.alphaValue = animated ? 0 : 1
             guard animated else { return }
             NSAnimationContext.runAnimationGroup { ctx in
@@ -174,10 +186,10 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
                 ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
                 ver.animator().alphaValue = 1
             }
-        } else if animated {
+        } else if animated && !Motion.reduced {
             NSAnimationContext.runAnimationGroup({ ctx in
                 ctx.duration = 0.13
-                ctx.timingFunction = CAMediaTimingFunction(name: .easeIn)
+                ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
                 ver.animator().alphaValue = 0
             }, completionHandler: { [weak self] in
                 // За время затухания режим мог смениться обратно — прячем, только если это всё ещё нужно.
@@ -347,6 +359,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         // меняющий поведение живых кнопок, это ровно та ловушка, про которую уже написано в
         // CLAUDE.md про `TEXTKIT_OPEN_SETTINGS`.
         let simple = showingSimple
+        headerBackdrop.isHidden = !simple   // в Pro шапка стоит над сайдбаром, подложка закрыла бы страницу
         if simple {
             // ⚠️ КАДР, А НЕ contentLayoutRect (ревью 17.08): восстановление идёт через setContent,
             // а он при `.fullSizeContentView` ставит ровно это число кадром. contentLayoutRect на
@@ -518,7 +531,13 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         brandBlock.removeFromSuperview()
         brandBlock.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(brandBlock)
+        headerBackdrop.removeFromSuperview()
+        content.addSubview(headerBackdrop, positioned: .below, relativeTo: brandBlock)
         NSLayoutConstraint.activate([
+            headerBackdrop.topAnchor.constraint(equalTo: content.topAnchor),
+            headerBackdrop.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            headerBackdrop.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            headerBackdrop.bottomAnchor.constraint(equalTo: brandBlock.bottomAnchor, constant: DS.brandBottomPad),
             // ⚠️ ПО ЦЕНТРУ КОЛОНКИ САЙДБАРА, А НЕ ОКНА (автор 15.08). Центр окна в Pro это середина
             // широкой страницы настроек, шапка уезжала туда и висела над содержимым. Правильная
             // привязка одна: середина левой колонки, отсчитанная от ЛЕВОГО края окна. Левый край при
@@ -719,8 +738,10 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
             return
         }
         detail.reload()
-        if section == .ambiguous {
-            detail.show(.ambiguous)                     // подстраница: в меню строки нет, подсветка остаётся на «Исключениях»
+        if let section, let parent = section.parent {
+            // Подстраница: в меню строки нет, подсвечен родитель («Исключения», «Голосовой набор»).
+            if let idx = SettingsSection.sidebarCases.firstIndex(of: parent) { sidebar.select(idx, animated: false, notify: false) }
+            detail.show(section)
         } else if let section {
             // ⚠️ Выбирать по ИНДЕКСУ строки, а не по rawValue: скрытые разделы (ambiguous) сдвигают
             // нумерацию, и rawValue открыл бы соседний раздел (поймано 25.07 — вместо «Голосового
@@ -744,7 +765,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         // ⚠️ .aqua, а не .darkAqua (28.07). Рендер идёт в СВЕТЛУЮ подложку, поэтому под тёмной темой
         // получался светлый текст на светлом фоне — снимок формально есть, а прочитать нельзя.
         // Канон снимков интерфейса в этом проекте: appearance = .aqua.
-        window?.appearance = NSAppearance(named: .aqua)
+        window?.appearance = NSAppearance(named: DetailVC.dumpDark ? .darkAqua : .aqua)
         sidebar.select(i, animated: false)
         window?.contentView?.layoutSubtreeIfNeeded()
         let base = (path as NSString).deletingPathExtension
@@ -758,6 +779,13 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
             detail.dumpModeSheet(to: base + "_sheet.png", advanced: false)
             detail.dumpModeSheet(to: base + "_sheet_adv.png", advanced: true)
         }
+    }
+    /// Dev: снимок подстраницы (в меню строки нет, поэтому через `sidebar.select` её не достать).
+    func dumpSubpage(_ section: SettingsSection, to path: String) {
+        window?.appearance = NSAppearance(named: DetailVC.dumpDark ? .darkAqua : .aqua)
+        detail.show(section)
+        window?.contentView?.layoutSubtreeIfNeeded()
+        if let png = detail.renderColumnPNG() { try? png.write(to: URL(fileURLWithPath: path)) }
     }
     func windowWillClose(_ notification: Notification) {
         detail.saveAll()
@@ -1041,11 +1069,11 @@ final class SidebarVC: NSViewController {
         positionPill(animated: false)
     }
 
-    func select(_ i: Int, animated: Bool = true) {
+    func select(_ i: Int, animated: Bool = true, notify: Bool = true) {
         selectedIndex = i
         for (j, row) in rows.enumerated() { row.setSelected(j == i) }
         positionPill(animated: animated)
-        onSelect?(SettingsSection.sidebarCases[i])
+        if notify { onSelect?(SettingsSection.sidebarCases[i]) }
     }
 
     func refreshTitles() {
@@ -1121,6 +1149,9 @@ final class DetailVC: NSViewController {
     private weak var scrollBox: NSScrollView?
     required init?(coder: NSCoder) { fatalError("init(coder:) не используется") }
 
+    /// Dev-снимки: тема из TEXTKIT_DUMP_THEME=light|dark (по умолчанию тёмная).
+    static var dumpDark: Bool { ProcessInfo.processInfo.environment["TEXTKIT_DUMP_THEME"] != "light" }
+
     override func loadView() {
         let env = ProcessInfo.processInfo.environment
         let bg: NSView
@@ -1129,7 +1160,7 @@ final class DetailVC: NSViewController {
             // Раньше здесь стоял жёсткий тёмный 0.14 «для .darkAqua» — из-за него снимки выходили
             // с чёрным фоном и читались хуже живого окна.
             let solid = NSView(); solid.wantsLayer = true
-            solid.layer?.backgroundColor = NSColor.white.cgColor
+            solid.layer?.backgroundColor = (Self.dumpDark ? NSColor(white: 0.14, alpha: 1) : NSColor.white).cgColor
             bg = solid
         } else {
             // ⚠️ Страница СВЕТЛАЯ в светлой теме (правка 29.07). `.underPageBackground` под .aqua
@@ -1183,7 +1214,7 @@ final class DetailVC: NSViewController {
         if env["TEXTKIT_DUMP"] == "1" || env["TEXTKIT_WINSHOT"] == "1" {
             // непрозрачный тёмный фон колонки → cacheDisplay-снимок не «белеет» в прозрачных зонах
             column.wantsLayer = true
-            column.layer?.backgroundColor = NSColor(white: 0.14, alpha: 1).cgColor
+            column.layer?.backgroundColor = (Self.dumpDark ? NSColor(white: 0.14, alpha: 1) : NSColor.white).cgColor
         }
 
         bg.addSubview(scroll)
@@ -1287,7 +1318,7 @@ final class DetailVC: NSViewController {
         column.cacheDisplay(in: frame, to: rep)
         let out = NSImage(size: frame.size)
         out.lockFocus()
-        NSColor(white: 0.14, alpha: 1).setFill()   // тёмный фон (как реальное окно)
+        (Self.dumpDark ? NSColor(white: 0.14, alpha: 1) : NSColor.white).setFill()
         NSRect(origin: .zero, size: frame.size).fill()
         rep.draw(in: NSRect(origin: .zero, size: frame.size))
         if extraRight > 0 {                     // маркер правого края колонки
@@ -1308,8 +1339,7 @@ final class DetailVC: NSViewController {
         case .switching:  built = buildSwitching()
         case .exceptions: built = buildExceptions()
         case .ambiguous:  built = buildAmbiguous()
-        case .snippets:   built = buildSnippets()
-        case .translate:  built = buildTranslate()
+        case .text:       built = buildText()
         case .voice:      built = buildVoice()
         case .modes:      built = buildModes()
         case .general:    built = buildGeneral()
@@ -1638,6 +1668,9 @@ final class DetailVC: NSViewController {
     }
 
 
+    /// ПЕРЕСОБРАНО 07.12.2026 по порядку мысли человека: сначала «чтобы чинилось само» (авто и
+    /// когда срабатывает), потом «как переключить руками», потом лампочка и звук, а редкие
+    /// оговорки (режим для кода, дребезг клавиши) в «Дополнительно» внизу.
     private func buildSwitching() -> NSView {
         let tSpace = check("key.space", settings.triggerSpace, #selector(toggleTSpace))
         let tEnter = check("key.enter", settings.triggerEnter, #selector(toggleTEnter))
@@ -1658,17 +1691,28 @@ final class DetailVC: NSViewController {
                 // live-fix вернётся таким, каким был (регресс замечено в тестировании).
                 switchRow(L10n.t("switch.live"), L10n.t("switch.liveSub"),
                           settings.autoEnabled && settings.liveFixEnabled, #selector(toggleLive),
-                          enabled: settings.autoEnabled, help: L10n.t("switch.liveHelp"), key: "switch.live"),
-                switchRow(L10n.t("switch.dev"), L10n.t("switch.devSub"), settings.developerMode, #selector(toggleDev),
-                          help: L10n.t("switch.devHelp"), key: "switch.dev"),
+                          enabled: settings.autoEnabled, help: L10n.t("switch.liveHelp"), key: "switch.live")
+            ]),
+            group(6),
+            sectionTitle(L10n.t("switch.trig")),
+            card([
+                controlRow(L10n.t("switch.trigAfter"), trigKeys, key: "switch.trigAfter"),
+                switchRow(L10n.t("switch.arrows"), L10n.t("switch.arrowsSub"), settings.arrowsCancel, #selector(toggleArrows),
+                          help: L10n.t("switch.arrowsHelp"), key: "switch.arrows")
+            ]),
+            group(6),
+            // ВРУЧНУЮ (07.12.2026). Ручной хоткей жил в карточке авто-режима, хотя это другой путь:
+            // нажал сам. «Несколько слов» работает только без авто и тоже ручное, поэтому они рядом.
+            sectionTitle(L10n.t("switch.manualSec")),
+            card([
                 controlRow(L10n.t("switch.manual"), HotkeyControl(),
                            subtitle: manualCapsFailure() ?? L10n.t("switch.manualSub"),
                            help: L10n.t("switch.manualHelp"),
                            key: "switch.manual"),
-                groupConvertRow()            // «переключать несколько слов» — сразу после ручного хоткея
+                groupConvertRow()
             ]),
             group(6),
-            sectionTitle(L10n.t("is.title")),
+            // Без заголовка-eyebrow (автор 07.12): он дословно повторял строку под собой.
             card([
                 switchRow(L10n.t("is.enable"), L10n.t("is.enableSub"),
                           settings.instantSwitchEnabled, #selector(toggleInstantSwitch),
@@ -1684,7 +1728,7 @@ final class DetailVC: NSViewController {
         // заглавные (Shift+Caps Lock). В других режимах строки нет, чтобы не мусорить.
         if settings.instantSwitchEnabled, settings.instantSwitchMode == "modkey",
            settings.instantSwitchKeyCode == 57 {
-            items.append(contentsOf: [group(2), hint(L10n.t("is.capsShift"))])
+            items.append(contentsOf: [hint(L10n.t("is.capsShift"))])
         }
         items.append(contentsOf: [
             // ⚠️ БЕТА-МЕТКА СНЯТА (автор 17.08): функция живёт с 0.3.x, «новая» про неё уже неправда,
@@ -1692,6 +1736,7 @@ final class DetailVC: NSViewController {
             // Лампочка-индикатор языка. Своей карточкой, а не строкой в карточке выше: она НЕ
             // зависит от мгновенного переключения — следует за языком, как бы его ни меняли.
             group(6),
+            sectionTitle(L10n.t("led.title")),
             card([
                 switchRow(L10n.t("led.enable"), L10n.t("led.enableSub"),
                           settings.capsLEDIndicator, #selector(toggleCapsLED))
@@ -1699,20 +1744,22 @@ final class DetailVC: NSViewController {
             group(2),
             capsLEDStatusView(),             // доступ/лампочки — честный статус, а не молчание
             group(6),
-            sectionTitle(L10n.t("switch.trig")),
-            card([
-                controlRow(L10n.t("switch.trigAfter"), trigKeys, key: "switch.trigAfter"),
-                switchRow(L10n.t("switch.arrows"), L10n.t("switch.arrowsSub"), settings.arrowsCancel, #selector(toggleArrows),
-                          help: L10n.t("switch.arrowsHelp"), key: "switch.arrows"),
-                switchRow(L10n.t("switch.chatter"), L10n.t("switch.chatterSub"), settings.dedupeChatter,
-                          #selector(toggleChatter), help: L10n.t("switch.chatterHelp"), key: "switch.chatter")
-            ]),
-            group(6),
+            sectionTitle(L10n.t("switch.soundSec")),
             card([
                 switchRow(L10n.t("switch.soundOn"), nil, settings.soundEnabled, #selector(toggleSound),
                           key: "switch.soundOn"),
                 controlRow(L10n.t("switch.sound"), SoundPicker(), key: "switch.sound"),
                 controlRow(L10n.t("switch.soundVol"), soundVolumeSlider(), key: "switch.soundVol")
+            ]),
+            group(6),
+            // ДОПОЛНИТЕЛЬНО: две оговорки, которые нужны меньшинству. Режим для кода это
+            // исключение из авто-правила, а не его часть, а дребезг клавиши лечит железо.
+            sectionTitle(L10n.t("switch.advSec")),
+            card([
+                switchRow(L10n.t("switch.dev"), L10n.t("switch.devSub"), settings.developerMode, #selector(toggleDev),
+                          help: L10n.t("switch.devHelp"), key: "switch.dev"),
+                switchRow(L10n.t("switch.chatter"), L10n.t("switch.chatterSub"), settings.dedupeChatter,
+                          #selector(toggleChatter), help: L10n.t("switch.chatterHelp"), key: "switch.chatter")
             ])
         ])
         return vstack(items)
@@ -1723,7 +1770,9 @@ final class DetailVC: NSViewController {
     private weak var trPackLabel: NSTextField?
     private weak var trDownloadBtn: NSButton?
 
-    private func buildTranslate() -> NSView {
+    /// Перевод выделенного текста. Не отдельный раздел, а блок страницы «Текст» (07.12.2026): он
+    /// работает с тем же выделенным текстом, что и правка регистра и вставка без форматирования.
+    private func translateBlock() -> [NSView] {
         // ⚠️ ЧЕСТНО ГОВОРИМ, ЕСЛИ ПЕРЕВОДА НЕТ (05.08.2026). Apple Translation это macOS 15+, наш пол
         // macOS 13. Раньше на 13 и 14 раздел выглядел полностью рабочим: тумблер включён, хоткей
         // назначен, а нажатие отвечало бипом. Хоткей мы там больше не перехватываем (EventTap), но
@@ -1732,21 +1781,18 @@ final class DetailVC: NSViewController {
         let translateAvailable: Bool
         if #available(macOS 15.0, *) { translateAvailable = true } else { translateAvailable = false }
         var items: [NSView] = [
-            blockTitle("tr.title"),
+            sectionTitle(L10n.t("tr.title")),
             sub(L10n.t("tr.sub")),
-            group(8),
         ]
-        if !translateAvailable { items.append(contentsOf: [hint(L10n.t("wel.trNeedOS")), group(6)]) }
+        if !translateAvailable { items.append(hint(L10n.t("wel.trNeedOS"))) }
+        // Звук перевода — строки той же карточки, а не отдельный блок «Звук» на три строки.
         items += [
             card([
                 switchRow(L10n.t("tr.enabled"), L10n.t("tr.enabledSub"),
                           translateAvailable && settings.translateEnabled, #selector(toggleTranslate),
                           enabled: translateAvailable, key: "tr.enabled"),
                 controlRow(L10n.t("tr.hotkey"), TranslateHotkeyControl(), enabled: translateAvailable,
-                           key: "tr.hotkey")
-            ]),
-            group(6),
-            card([
+                           key: "tr.hotkey"),
                 switchRow(L10n.t("tr.sound"), nil, settings.translateSoundEnabled, #selector(toggleTranslateSound),
                           key: "tr.sound"),
                 controlRow(L10n.t("switch.sound"), TranslateSoundPicker(), key: "switch.sound"),
@@ -1754,13 +1800,20 @@ final class DetailVC: NSViewController {
             ])
         ]
         if #available(macOS 15.0, *) {
-            items.append(group(6))
+            items.append(group(2))
             items.append(sectionTitle(L10n.t("tr.packTitle")))
             items.append(trPackCard())
         }
-        items.append(group(6))
-        items.append(sub(L10n.t("tr.how")))
-        return vstack(items)
+        items.append(hint(L10n.t("tr.how")))
+        // Вторая половина перевода живёт в «Голосовом вводе»: отсюда на неё ведёт ссылка.
+        items.append(group(2))
+        items.append(sub(L10n.t("tr.voiceLinkSub")))
+        items.append(card([
+            buttonRow([ActionButton(L10n.t("tr.voiceLinkBtn")) { [weak self] in
+                (self?.view.window?.windowController as? SettingsWindowController)?.show(section: .voice)
+            }])
+        ]))
+        return items
     }
 
     /// Карточка языкового пакета RU↔EN: статус + переход в системный менеджер языков (там
@@ -1844,11 +1897,11 @@ final class DetailVC: NSViewController {
     private var runningAppsList: [String] = []
 
     private func buildExceptions() -> NSView {
-        var views: [NSView] = [blockTitle("exc.appsTitle"), sub(L10n.t("exc.appsSub")), group(8)]
+        var views: [NSView] = [blockTitle("exc.appsTitle"), sub(L10n.t("exc.appsSub"))]
         let apps = ExceptionStore.shared.appModes.keys.sorted { appName($0) < appName($1) }
         if apps.isEmpty {
             let empty = NSTextField(labelWithString: L10n.t("exc.appsEmpty"))
-            empty.font = .systemFont(ofSize: 12); empty.textColor = .tertiaryLabelColor
+            empty.font = .systemFont(ofSize: 12); empty.textColor = .secondaryLabelColor
             let row = NSStackView(views: [empty]); row.edgeInsets = NSEdgeInsets(top: 10, left: 14, bottom: 10, right: 14)
             views.append(card([row]))
         } else {
@@ -1856,13 +1909,7 @@ final class DetailVC: NSViewController {
         }
         let addBtn = NSButton(title: L10n.t("exc.addApp"), target: self, action: #selector(addExceptionApp))
         addBtn.bezelStyle = .rounded; addBtn.controlSize = .regular
-        views.append(contentsOf: [group(4), buttonRow([addBtn, runningAppsPopup()]), group(2), hint(L10n.t("exc.appsHint"))])
-        // Вход на подстраницу спорных пар: отдельным пунктом левого меню это был бы одиннадцатый
-        // раздел ради списка, который открывают один раз (решение автора 25.07).
-        let ambBtn = NSButton(title: L10n.t("amb.open"), target: self, action: #selector(openAmbiguous))
-        ambBtn.bezelStyle = .rounded; ambBtn.controlSize = .regular
-        views.append(contentsOf: [group(12), blockTitle("amb.title"), sub(L10n.t("amb.openSub")),
-                                  group(6), buttonRow([ambBtn])])
+        views.append(contentsOf: [group(4), card([buttonRow([addBtn, runningAppsPopup()])]), hint(L10n.t("exc.appsHint"))])
 
         // Слова-исключения: чипы с крестиком + поле ввода («вк»/«тг» предзаполнены как образец).
         let ignoredView = ChipFlowView()
@@ -1896,10 +1943,9 @@ final class DetailVC: NSViewController {
         outcome.isHidden = true
         wordOutcome = outcome
         views.append(contentsOf: [
-            group(12),
-            blockTitle("exc.title"),
+            group(6),
+            sectionTitle(L10n.t("exc.title")),
             sub(L10n.t("exc.sub")),
-            group(DS.itemGap - 4),
             addRow,
             outcome,
             group(6),
@@ -1917,14 +1963,22 @@ final class DetailVC: NSViewController {
         let clearLearnedBtn = NSButton(title: L10n.t("learn.clear"), target: self, action: #selector(clearLearned))
         clearLearnedBtn.bezelStyle = .rounded; clearLearnedBtn.controlSize = .regular
         views.append(contentsOf: [
-            group(12),
-            switchRow(L10n.t("learn.title"), L10n.t("learn.sub"), settings.learnOnUndoEnabled, #selector(toggleLearnOnUndo),
-                      key: "learn.title"),
+            group(6),
+            card([switchRow(L10n.t("learn.title"), L10n.t("learn.sub"), settings.learnOnUndoEnabled,
+                            #selector(toggleLearnOnUndo), key: "learn.title")]),
             group(DS.itemGap - 4),
             ChipFieldView(learnedView),
-            group(4),
-            buttonRow([clearLearnedBtn])
+            group(DS.itemGap - 4),
+            card([buttonRow([clearLearnedBtn])])
         ])
+        // РЕДКОЕ — В КОНЦЕ (apple-design, 07.12): список спорных пар открывают один раз, поэтому он
+        // не стоит между программами и словами, которые правят чаще.
+        // Вход на подстраницу спорных пар: отдельным пунктом левого меню это был бы одиннадцатый
+        // раздел ради списка, который открывают один раз (решение автора 25.07).
+        let ambBtn = NSButton(title: L10n.t("amb.open"), target: self, action: #selector(openAmbiguous))
+        ambBtn.bezelStyle = .rounded; ambBtn.controlSize = .regular
+        views.append(contentsOf: [group(6), sectionTitle(L10n.t("amb.title")), sub(L10n.t("amb.openSub")),
+                                  card([buttonRow([ambBtn])])])
         return vstack(views)
     }
 
@@ -2034,7 +2088,7 @@ final class DetailVC: NSViewController {
         let back = NSButton(title: L10n.t("amb.back"), target: self, action: #selector(backToExceptions))
         back.bezelStyle = .rounded; back.controlSize = .regular
         let views: [NSView] = [buttonRow([back]), group(2),
-                               blockTitle("amb.title"), sub(L10n.t("amb.sub")), group(DS.itemGap)]
+                               blockTitle("amb.title"), sub(L10n.t("amb.sub")), group(8)]
         // Один центрированный столбец тумблеров, БЕЗ карточной подложки: у каждой строки один
         // элемент, и горизонтальные ячейки во всю ширину только растягивали пустоту (правка 25.07).
         let stack = vstack(views) as? NSStackView
@@ -2089,9 +2143,15 @@ final class DetailVC: NSViewController {
 
     @objc private func openAmbiguous() { (view.window?.windowController as? SettingsWindowController)?.show(section: .ambiguous) }
 
+    @objc private func backToVoice() { (view.window?.windowController as? SettingsWindowController)?.show(section: .voice) }
+
     @objc private func backToExceptions() { (view.window?.windowController as? SettingsWindowController)?.show(section: .exceptions) }
 
-    private func buildSnippets() -> NSView {
+    /// СТРАНИЦА «ТЕКСТ» (07.12.2026): всё, что работает с набранным и выделенным текстом, а не с
+    /// раскладкой и не с голосом. Автозамена, заготовки, вставка без форматирования, правка
+    /// регистра и опечаток, перевод выделенного. Раньше это были два раздела («Автозамена» и
+    /// «Перевод текста»), и человек, которому нужно «переписать выделенное», не знал, куда идти.
+    private func buildText() -> NSView {
         let editor = SnippetsEditor(frame: .zero)
         editor.translatesAutoresizingMaskIntoConstraints = false
 
@@ -2197,20 +2257,39 @@ final class DetailVC: NSViewController {
         }
 
         return vstack([
-            blockTitle("snip.title"),
-            sub(L10n.t("snip.sub")),
-            group(DS.itemGap - 6),
-            editor,                      // список «что заменять | на что | корзина», правка по клику
+            blockTitle("sec.snippets"),
+            sub(L10n.t("text.sub")),
             group(8),
-            sectionTitle(L10n.t("snip.expandOn")),
-            keys,                        // [Пробел] [Enter] [Tab]
+        ] + translateBlock() + [
+            // ПЕРЕВОД ПЕРВЫМ (автор 07.12): отдельного раздела больше нет, и внизу длинной страницы
+            // его не находили. Раздел поэтому и называется «Текст и перевод».
+            group(6),
+            sectionTitle(L10n.t("snip.title")),
+            sub(L10n.t("snip.sub")),
+            editor,                      // список «что заменять | на что | корзина», правка по клику
+            group(6),
+            // Ряд карточки, как «После слова» в «Переключении»: одна и та же настройка выглядит одинаково.
+            card([controlRow(L10n.t("snip.expandOn"), keys, key: "snip.expandOn")]),
+            group(2),
             disabled,                    // «Автозамена отключена…» — видна, когда все галочки сняты
             hint(L10n.t("snip.hint")),   // раскладка/регистр не учитываются + пример
-            group(DS.itemGap),
-            // Между автозаменой и сниппетами: это отдельная функция, а не настройка соседей.
+            // Сниппеты сразу под автозаменой (apple-design, 07.12): оба списка про заготовленный текст,
+            // а вставка из буфера и правка текста — отдельные функции, им место ниже.
+            group(6),
+            sectionTitle(L10n.t("snip.textsTitle")),
+            sub(L10n.t("snip.textsSub")),
+            // ПОРЯДОК: сначала включаем функцию и назначаем сочетание, потом заполняем список
+            // (автор 06.08). Список без включённой функции это ящик, который некуда открыть.
+            card(pickRows),
+            hint(L10n.t("snip.pickHint")),
+            group(6),
+            textsEditor,
+            copyHint,
+            copyBtn,
+            group(6),
             sectionTitle(L10n.t("paste.section")),
             card(plainRows),
-            group(DS.itemGap),
+            group(6),
             // ПРАВКА ТЕКСТА (перенесено из «Переключения», автор 11.08). Обе настройки чинят не
             // раскладку, а сам набранный текст, и в разделе про конверсию читались как её часть —
             // тем более что стояли прямо под «После слова», среди клавиш-триггеров конверсии.
@@ -2226,19 +2305,6 @@ final class DetailVC: NSViewController {
                 switchRow(L10n.t("switch.twoCaps"), L10n.t("switch.twoCapsSub"), settings.twoCapsFix,
                           #selector(toggleTwoCaps), help: L10n.t("switch.twoCapsHelp"), key: "switch.twoCaps")
             ] + caseRows),
-            group(DS.itemGap),
-            sectionTitle(L10n.t("snip.textsTitle")),
-            sub(L10n.t("snip.textsSub")),
-            group(4),
-            // ПОРЯДОК: сначала включаем функцию и назначаем сочетание, потом заполняем список
-            // (автор 06.08). Список без включённой функции это ящик, который некуда открыть.
-            card(pickRows),
-            group(2),
-            hint(L10n.t("snip.pickHint")),
-            group(6),
-            textsEditor,
-            copyHint,
-            copyBtn
         ])
     }
     private weak var snipDisabledLabel: NSTextField?
@@ -2247,20 +2313,73 @@ final class DetailVC: NSViewController {
     @objc private func toggleSnipEnter(_ s: NSButton) { settings.snippetExpandEnter = (s.state == .on); refreshSnipDisabled() }
     @objc private func toggleSnipTab(_ s: NSButton)   { settings.snippetExpandTab   = (s.state == .on); refreshSnipDisabled() }
 
-    /// Приватность — чистая страница доверия (только манифест, без посторонних контролов).
+    /// ПРИВАТНОСТЬ И ДАННЫЕ (07.12.2026). Обещание сверху, под ним всё, что решает, что программа
+    /// видит и что помнит: доступ к системе, история диктовок и буфера, сеть, второй процесс.
+    /// Раньше «Доступ» жил в «Общих», история делилась между «Голосом» и «Общими», а в
+    /// «Приватности» были одни слова. Человек, пришедший с вопросом «что вы обо мне храните», теперь
+    /// находит и ответ, и выключатель на одной странице.
     private func buildPrivacy() -> NSView {
+        let perm = NSButton(title: L10n.t("priv.perm"), target: self, action: #selector(openPerms))
+        perm.bezelStyle = .rounded; perm.controlSize = .regular
+        let micGranted = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
+        let mic = NSButton(title: L10n.t(micGranted ? "gen.micOk" : "gen.mic"),
+                           target: self, action: #selector(requestMic))
+        mic.bezelStyle = .rounded; mic.controlSize = .regular
+        let histClear = NSButton(title: L10n.t("voice.histClear"), target: self, action: #selector(clearVoiceHistory))
+        histClear.bezelStyle = .rounded; histClear.controlSize = .regular
+        let histShow = NSButton(title: L10n.t("voice.showHistory"), target: self, action: #selector(showVoiceHistory))
+        histShow.bezelStyle = .rounded; histShow.controlSize = .regular
+
         return vstack([
-            blockTitle("priv.title"),
-            sub(L10n.t("priv.body")),
-            group(2),
+            blockTitle("sec.privacy"),
+            sub(L10n.t("priv.title") + ". " + L10n.t("priv.body")),
+            secureInputNote(),
+            group(6),
+            sectionTitle(L10n.t("gen.access")),
+            card([ buttonRow([perm, mic]) ]),
+            hint(L10n.t("gen.accessHint")),
+            hint(L10n.t("gen.micHint")),
+            group(6),
+            sectionTitle(L10n.t("gen.history")),
+            card([
+                switchRow(L10n.t("voice.history"), L10n.t("voice.historySub"), settings.voiceHistoryEnabled, #selector(toggleVoiceHistory),
+                          key: "voice.history"),
+                switchRow(L10n.t("hist.lock.toggle"), L10n.t("hist.lock.toggleSub"), HistoryGate.enabled, #selector(toggleHistoryLock),
+                          help: L10n.t("hist.lockHelp"), key: "hist.lock.toggle"),
+                // Срок хранения управляет не только окном истории: по нему же исчезает пункт меню
+                // «Скопировать последнюю диктовку» (MenuBarController → VoiceHistory.lastVisible).
+                // Связка неочевидная, поэтому названа вслух.
+                controlRow(L10n.t("voice.retention"), historyRetentionControl(),
+                           subtitle: L10n.t("voice.retentionSub"), help: L10n.t("voice.retentionHelp"),
+                           key: "voice.retention"),
+                // ⚠️ Сохранение аудио стоит ИМЕННО ЗДЕСЬ, под сроком хранения: клип живёт ровно
+                // столько же, сколько запись истории, и человек должен увидеть срок прямо над
+                // тумблером. Это про то, что остаётся ПОСЛЕ диктовки, а не про то, как мы пишем.
+                switchRow(L10n.t("voice.saveAudio"), L10n.t("voice.saveAudioSub"), settings.voiceSaveAudio,
+                          #selector(toggleSaveAudio), help: L10n.t("voice.saveAudioHelp"), key: "voice.saveAudio"),
+                // Захват буфера в историю (задача 228). Та же история, что у диктовок, поэтому теперь
+                // в одной карточке с ней (07.12.2026; 04.09.2026 строка стояла в «Общих», потому что
+                // «буфер не имеет отношения к голосу»; но к ИСТОРИИ он отношение имеет прямое).
+                // Зависит от «Хранить историю»: без неё строка гаснет, подпись говорит, что включить.
+                switchRow(L10n.t("gen.clipHistory"),
+                          settings.voiceHistoryEnabled ? L10n.t("gen.clipHistorySub") : L10n.t("gen.clipHistoryNeedsHistory"),
+                          settings.voiceHistoryEnabled && settings.clipboardHistoryEnabled, #selector(toggleClipboardHistory),
+                          enabled: settings.voiceHistoryEnabled, help: L10n.t("gen.clipHistoryHelp"), key: "gen.clipHistory"),
+                buttonRow([histShow, histClear])
+            ]),
+            hint(L10n.t("voice.foot")),
+            hint(L10n.t("gen.historyHint")),
+            group(6),
+            sectionTitle(L10n.t("priv.secNet")),
             sub(L10n.t("priv.body2")),
+            group(6),
             // ⚠️ ВТОРОЙ ПРОЦЕСС НАЗЫВАЕМ САМИ (задачи 96 + 35). Теперь он спит всю сессию,
             // поэтому объяснение тоже постоянно. Человек, увидевший в Мониторинге системы два
             // «TextKit», должен найти объяснение у нас, а не гадать —
             // необъяснённый второй процесс у программы, которая читает клавиатуру, выглядит ровно
             // так, как выглядят вещи, из-за которых люди боятся ставить переключатели раскладки.
+            sectionTitle(L10n.t("priv.secGuard")),
             globeGuardNote(),
-            secureInputNote(),
             group(6),
             hint(L10n.t("priv.foot"))
         ])
@@ -2288,23 +2407,15 @@ final class DetailVC: NSViewController {
     /// Объединённый сторож живёт всю сессию приложения — показываем его честно всегда.
     private func globeGuardNote() -> NSView {
         let key = "priv.guardNoSlap"
-        return vstack([group(2), sub(L10n.t(key))])
+        return vstack([sub(L10n.t(key))])
     }
 
-    /// Общие — настройки уровня приложения: язык интерфейса, автозапуск, доступ Accessibility.
+    /// Общие — внешний вид и запуск: язык, оформление, автозапуск, значок в строке меню, быстрые действия.
     private func buildGeneral() -> NSView {
         let langPop = NSPopUpButton()
         langPop.addItems(withTitles: [L10n.t("lang.auto")] + Lang.allCases.map { L10n.t("lang." + $0.rawValue) })
         langPop.selectItem(at: Lang.allCases.firstIndex { $0.rawValue == settings.language }.map { $0 + 1 } ?? 0)
         langPop.target = self; langPop.action = #selector(langChanged(_:))
-
-        let perm = NSButton(title: L10n.t("priv.perm"), target: self, action: #selector(openPerms))
-        perm.bezelStyle = .rounded; perm.controlSize = .regular
-
-        let micGranted = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
-        let mic = NSButton(title: L10n.t(micGranted ? "gen.micOk" : "gen.mic"),
-                           target: self, action: #selector(requestMic))
-        mic.bezelStyle = .rounded; mic.controlSize = .regular
 
         // Оформление приложения: как в системе / светлое / тёмное. Порядок сегментов = themeKeys.
         let themeKeys = ["system", "light", "dark"]
@@ -2389,7 +2500,11 @@ final class DetailVC: NSViewController {
                 // приложение выглядит, а не что оно делает. «Как в системе» по умолчанию.
                 controlRow(L10n.t("gen.theme"), themeSeg, help: L10n.t("gen.themeHelp"), key: "gen.theme"),
                 switchRow(L10n.t("switch.login"), nil, settings.launchAtLogin, #selector(toggleLogin),
-                          key: "switch.login")
+                          key: "switch.login"),
+                // Общий выключатель звуков — настройка уровня приложения, как автозапуск: в той же
+                // карточке, а не одинокой карточкой посреди раздела.
+                switchRow(L10n.t("gen.silent"), L10n.t("gen.silentSub"),
+                          !settings.silentMode, #selector(toggleSoundsEnabled), key: "gen.silent")
             ]),
             group(6),
             sectionTitle(L10n.t("gen.icon")),
@@ -2398,43 +2513,23 @@ final class DetailVC: NSViewController {
                 switchRow(L10n.t("gen.iconLang"), nil, settings.menuBarShowLanguage, #selector(toggleIconLang),
                           key: "gen.iconLang")
             ]),
-            group(2),
             hint(L10n.t("gen.iconHint")),
-            group(6),
-            sectionTitle(L10n.t("quick.title")),
-            card(quickRows),
-            group(2),
-            hint(L10n.t("quick.subNoSlap")),
         ]
         if settings.menuBarStyle == "hidden" {
             // Значок скрыт — всегда объясняем, как добраться до приложения. Текст зависит от языка:
             // виден язык → по клику на RU/EN открывается меню; ничего не видно → перезапуск из «Программ».
-            general.append(hint(L10n.t(settings.menuBarShowLanguage ? "gen.iconHiddenLang" : "gen.iconHidden")))
+            // Стоит прямо под выбором значка, а не в конце «Быстрых действий».
+            general.append(contentsOf: [hint(L10n.t(settings.menuBarShowLanguage ? "gen.iconHiddenLang" : "gen.iconHidden"))])
         }
-        general.append(contentsOf: [
+        general += [
             group(6),
-            card([ switchRow(L10n.t("gen.silent"), L10n.t("gen.silentSub"),
-                             !settings.silentMode, #selector(toggleSoundsEnabled), key: "gen.silent") ]),
-            group(6),
-            // Захват буфера в историю (задача 228). Стоит в «Общих», а не в голосовом наборе
-            // (решение автора 04.09.2026): буфер не имеет отношения к голосу, а общая история уже не
-            // только про диктовку. Зависит от «Хранить историю»: без неё строка гаснет и подсказка
-            // говорит, где включить. Остальные настройки истории остаются в голосовом наборе.
-            sectionTitle(L10n.t("gen.history")),
-            card([ switchRow(L10n.t("gen.clipHistory"),
-                             settings.voiceHistoryEnabled ? L10n.t("gen.clipHistorySub") : L10n.t("gen.clipHistoryNeedsHistory"),
-                             settings.voiceHistoryEnabled && settings.clipboardHistoryEnabled, #selector(toggleClipboardHistory),
-                             enabled: settings.voiceHistoryEnabled, help: L10n.t("gen.clipHistoryHelp"), key: "gen.clipHistory") ]),
-            group(2),
-            hint(L10n.t("gen.historyHint")),
-            group(6),
-            sectionTitle(L10n.t("gen.access")),
-            card([ buttonRow([perm, mic]) ]),
-            group(2),
-            hint(L10n.t("gen.accessHint")),
-            group(2),
-            hint(L10n.t("gen.micHint"))
-        ])
+            sectionTitle(L10n.t("quick.title")),
+            card(quickRows),
+            hint(L10n.t("quick.subNoSlap")),
+        ]
+        // ⚠️ «ДОСТУП» И «ИСТОРИЯ БУФЕРА» УШЛИ В «ПРИВАТНОСТЬ» (07.12.2026). Решение автора 04.09.2026
+        // «буфер в Общих, а не в голосовом наборе» остаётся верным в части «не в голосовом»: теперь
+        // он вместе с остальной историей, а «Общие» это внешний вид и запуск.
         return vstack(general)
     }
 
@@ -3053,6 +3148,17 @@ final class DetailVC: NSViewController {
         return vstack([
             blockTitle("about.title"),
             sub(L10n.t("about.tagline")),
+            group(8),
+            card([
+                controlRow(L10n.t("about.version"), versionValue(Changelog.versionWithName(ver)),
+                           key: "about.version"),
+                controlRow(L10n.t("about.license"), valueText(L10n.t("about.licenseVal")),
+                           key: "about.license"),
+                controlRow(L10n.t("about.rescued"), valueText(rescuedDisplay()), key: "about.rescued"),
+                controlRow(L10n.t("about.dictated"), valueText(dictatedDisplay()), key: "about.dictated"),
+                buttonRow([whatsNew, welBtn])
+            ])
+        ] + updateViews() + [
             group(10),
             sectionTitle(L10n.t("about.whatTitle")),
             // Хоткеи в описании — ТЕКУЩИЕ пользовательские, а не зашитые: инструкция,
@@ -3067,22 +3173,25 @@ final class DetailVC: NSViewController {
             group(10),
             // Формы отзыва и канала нет. Остаётся лог.
             card([ buttonRow([logBtn]) ]),
-            group(2),
             hint(L10n.t("about.logHint")),
-            group(10),
-            card([
-                controlRow(L10n.t("about.version"), versionValue(Changelog.versionWithName(ver)),
-                           key: "about.version"),
-                controlRow(L10n.t("about.license"), valueText(L10n.t("about.licenseVal")),
-                           key: "about.license"),
-                controlRow(L10n.t("about.rescued"), valueText(rescuedDisplay()), key: "about.rescued"),
-                controlRow(L10n.t("about.dictated"), valueText(dictatedDisplay()), key: "about.dictated"),
-                buttonRow([whatsNew, welBtn])
-            ]),
             group(6),
             hint(L10n.t("about.credits"))
         ])
     }
+    /// Тумблер автопроверки и «Проверить сейчас». В dev-сборке апдейтера нет — блока тоже.
+    private func updateViews() -> [NSView] {
+        guard let updater = Updater.controller?.updater else { return [] }
+        let checkBtn = NSButton(title: L10n.t("upd.check"), target: self, action: #selector(checkForUpdates))
+        checkBtn.bezelStyle = .rounded; checkBtn.controlSize = .regular
+        return [group(8),
+                card([switchRow(L10n.t("upd.auto"), L10n.t("upd.autoSub"), updater.automaticallyChecksForUpdates,
+                                #selector(toggleAutoCheck), key: "upd.auto"),
+                      buttonRow([checkBtn])])]
+    }
+    @objc private func toggleAutoCheck(_ s: NSSwitch) {
+        Updater.controller?.updater.automaticallyChecksForUpdates = (s.state == .on)
+    }
+    @objc private func checkForUpdates() { Updater.checkNow() }
     private func valueText(_ s: String) -> NSView {
         let l = NSTextField(labelWithString: s)
         l.font = .systemFont(ofSize: 13); l.textColor = .secondaryLabelColor
@@ -3218,11 +3327,6 @@ final class DetailVC: NSViewController {
         }
         let modelCard = card(recommended.map { unifiedModelRow($0.element, index: $0.offset) })
 
-        let histClear = NSButton(title: L10n.t("voice.histClear"), target: self, action: #selector(clearVoiceHistory))
-        histClear.bezelStyle = .rounded; histClear.controlSize = .regular
-        let histShow = NSButton(title: L10n.t("voice.showHistory"), target: self, action: #selector(showVoiceHistory))
-        histShow.bezelStyle = .rounded; histShow.controlSize = .regular
-
         // РАСКЛАДКА ПО СМЫСЛУ.
         // Было: 12 разнородных строк в ОДНОЙ карточке. Микрофон стоял в пятой строке, а его же
         // прогрев — в восьмой, через две чужие. Кнопка системной панели звука («Открыть настройки
@@ -3237,10 +3341,6 @@ final class DetailVC: NSViewController {
             card([
                 switchRow(L10n.t("voice.on"), nil, settings.voiceEnabled, #selector(toggleVoice), key: "voice.on"),
                 stackedControlRow(L10n.t("voice.hotkey"), voiceHotkeyRow(), key: "voice.hotkey"),
-                // Второе главное действие — диктовка с переводом. Это хоткей встроенного режима
-                // «Перевод»: он работает и при выключенных режимах (AppSettings.liveModeHotkeys).
-                stackedControlRow(L10n.t("voice.trHotkey"), hstack(modeHotkeyControls(translateMode)), key: "voice.trHotkey"),
-                stackedControlRow(L10n.t("voice.trTarget"), translateTargetControl(), key: "voice.trTarget"),
                 controlRow(L10n.t("voice.mode"), voiceModeControl(), subtitle: L10n.t("voice.modeSub"),
                            help: L10n.t("voice.modeHelp"), key: "voice.mode"),
                 // Подпись + кружок «i»: настройка молча ломала диктовку двуязычным людям. Тест 30.07
@@ -3249,6 +3349,21 @@ final class DetailVC: NSViewController {
                 // было неоткуда. Подпись однострочная и усекается (settingRow), длинное объяснение — в help.
                 controlRow(L10n.t("voice.lang"), voiceLangControl(),
                            subtitle: L10n.t("voice.langSub"), help: L10n.t("voice.langHelp"), key: "voice.lang"),
+                // Режимы (чистка речи, ИИ, свои инструкции) стали подстраницей отсюда (07.12.2026):
+                // это настройка того, что происходит с надиктованным, а не отдельная функция.
+                controlRow(L10n.t("voice.modes"), ActionButton(L10n.t("voice.modesOpen")) { [weak self] in
+                    (self?.view.window?.windowController as? SettingsWindowController)?.show(section: .modes)
+                }, subtitle: L10n.t("voice.modesSub"), key: "voice.modes"),
+            ]),
+            group(6),
+            // Перевод диктовки: свой блок сразу под основным, чтобы возможность была видна без захода в
+            // «Режимы». Хоткей встроенного режима «Перевод» (работает и при выключенных режимах,
+            // AppSettings.liveModeHotkeys); одно хранилище с «Режимами».
+            sectionTitle(L10n.t("voice.grpTranslate")),
+            sub(L10n.t("voice.trSub")),
+            card([
+                stackedControlRow(L10n.t("voice.trHotkey"), hstack(modeHotkeyControls(translateMode)), key: "voice.trHotkey"),
+                stackedControlRow(L10n.t("voice.trTarget"), translateTargetControl(), key: "voice.trTarget"),
             ]),
             group(6),
             // ⚠️ ПОДЗАГОЛОВОК ВПЛОТНУЮ К СВОЕЙ КАРТОЧКЕ, БЕЗ ПРОКЛАДКИ (автор 24.09.2026). Здесь после
@@ -3314,6 +3429,13 @@ final class DetailVC: NSViewController {
                 switchRow(L10n.t("voice.sound"), L10n.t("voice.soundSub"), settings.voiceSoundEnabled,
                           #selector(toggleVoiceSound), help: L10n.t("voice.soundHelp"), key: "voice.sound"),
                 makeVolumeBox(),
+                // ПРИГЛУШЕНИЕ ЗВУКА ЖИВЁТ ЗДЕСЬ (07.12.2026): раньше это была отдельная карточка
+                // «Пока вы диктуете» на одну настройку с уровнем; по смыслу это поведение диктовки.
+                switchRow(L10n.t("voice.duck"), L10n.t("voice.duckSub"), settings.voiceDuck,
+                          #selector(toggleDuck), help: L10n.t("voice.duckHelp"), key: "voice.duck"),
+                controlRow(L10n.t("voice.duckLevel"), duckLevelControl(), enabled: settings.voiceDuck,
+                           help: L10n.t("voice.duckLevelHelp"), key: "voice.duckLevel"),
+            ] + pasteDictationRows() + [
                 // «Как вставлять текст» больше НЕ висит отдельной ссылкой между карточкой и
                 // заголовком — она была там сиротой, без карточки и без заголовка. Теперь это
                 // обычная строка внутри «Диктовки», а четыре правила выезжают под ней.
@@ -3357,7 +3479,6 @@ final class DetailVC: NSViewController {
         views.append(contentsOf: [
             group(6),
             hint(L10n.t("voice.modelsNote")),
-            group(2),
             hint(L10n.t("voice.sizeNote")),          // чем крупнее модель, тем медленнее (и, вероятно, точнее)
             group(6),
         ])
@@ -3376,44 +3497,10 @@ final class DetailVC: NSViewController {
             switchRow(L10n.t("voice.unloadAfter"), unloadSub, settings.voiceUnloadAfterDictation,
                       #selector(toggleUnloadAfterDictation), help: L10n.t("voice.unloadAfterHelp"), key: "voice.unloadAfter"),
         ]))
-        views.append(contentsOf: [
-            group(6),
-            sectionTitle(L10n.t("voice.grpDuck")),
-            card([
-                switchRow(L10n.t("voice.duck"), L10n.t("voice.duckSub"), settings.voiceDuck,
-                          #selector(toggleDuck), help: L10n.t("voice.duckHelp"), key: "voice.duck"),
-                controlRow(L10n.t("voice.duckLevel"), duckLevelControl(), enabled: settings.voiceDuck,
-                           help: L10n.t("voice.duckLevelHelp"), key: "voice.duckLevel"),
-            ]),
-            group(6),
-            sectionTitle(L10n.t("voice.grpHistory")),
-            card([
-                switchRow(L10n.t("voice.history"), L10n.t("voice.historySub"), settings.voiceHistoryEnabled, #selector(toggleVoiceHistory),
-                          key: "voice.history"),
-                switchRow(L10n.t("hist.lock.toggle"), L10n.t("hist.lock.toggleSub"), HistoryGate.enabled, #selector(toggleHistoryLock),
-                          help: L10n.t("hist.lockHelp"), key: "hist.lock.toggle"),
-                // Срок хранения управляет не только окном истории: по нему же исчезает пункт меню
-                // «Скопировать последнюю диктовку» (MenuBarController → VoiceHistory.lastVisible).
-                // Связка неочевидная, поэтому названа вслух.
-                controlRow(L10n.t("voice.retention"), historyRetentionControl(),
-                           subtitle: L10n.t("voice.retentionSub"), help: L10n.t("voice.retentionHelp"),
-                           key: "voice.retention"),
-                // ⚠️ Сохранение аудио стоит ИМЕННО ЗДЕСЬ, под сроком хранения, а не в «Микрофоне»:
-                // клип живёт ровно столько же, сколько запись истории, и человек должен увидеть срок
-                // прямо над тумблером. В «Микрофоне» настройки того, КАК мы пишем, а это про то, что
-                // остаётся ПОСЛЕ.
-                switchRow(L10n.t("voice.saveAudio"), L10n.t("voice.saveAudioSub"), settings.voiceSaveAudio,
-                          #selector(toggleSaveAudio), help: L10n.t("voice.saveAudioHelp"), key: "voice.saveAudio"),
-                // Вставка последней диктовки по сочетанию (задача 242). Стоит в истории, а не в
-                // «Микрофоне»: вставляется именно ЗАПИСЬ ИЗ ИСТОРИИ, с её же сроком хранения и её
-                // же паролем. Соседство со «Скопировать последнюю диктовку» тут не случайно —
-                // это второй способ добраться до того же текста, только без похода в строку меню.
-                ] + pasteDictationRows() + [
-                buttonRow([histShow, histClear])
-            ]),
-            group(2),
-            hint(L10n.t("voice.foot"))
-        ])
+        // ⚠️ КАРТОЧКА «ИСТОРИЯ» УШЛА ОТСЮДА В «ПРИВАТНОСТЬ» (07.12.2026). Срок хранения, пароль и
+        // сохранение аудио решают, ЧТО программа помнит о человеке, и это тот же вопрос, что у
+        // истории буфера. Раньше он дробился на два раздела и подсказку-отсылку между ними.
+        // Хоткей вставки последней диктовки остался здесь, в «Диктовке»: это действие, а не хранение.
         return vstack(views)
     }
 
@@ -3548,7 +3635,12 @@ final class DetailVC: NSViewController {
 
     private func buildModes() -> NSView {
         let s = settings
-        var views: [NSView] = [blockTitle("sec.modes"), sub(L10n.t("modes.intro")), group(10)]
+        // Подстраница «Голосового набора» (07.12.2026): режимы это постобработка диктовки. Кнопка
+        // возврата, как у «Спорных пар»; в меню подсвечен «Голосовой набор».
+        let back = NSButton(title: L10n.t("modes.back"), target: self, action: #selector(backToVoice))
+        back.bezelStyle = .rounded; back.controlSize = .regular
+        var views: [NSView] = [buttonRow([back]), group(2),
+                               blockTitle("sec.modes"), sub(L10n.t("modes.intro")), group(8)]
         views.append(card([modeSwitch("enabled", s.voiceModesEnabled, reshowAfter: true) { [weak self] v in
             self?.settings.voiceModesEnabled = v; GlobeKey.reconcileVoice()
         }]))
@@ -3564,18 +3656,22 @@ final class DetailVC: NSViewController {
         // Главные — обычная диктовка и перевод (их хоткеи и в «Голосовом наборе»), остальные ниже.
         let mainIDs = [VoiceMode.normalID, VoiceMode.translateID]
         let row = { (m: VoiceMode) in self.modeListRow(m, current: m.id == s.voiceCurrentMode) }
-        views += [group(8), sectionTitle(L10n.t("modes.secPrimary")),
+        views += [group(6), sectionTitle(L10n.t("modes.secPrimary")),
                   card(mainIDs.compactMap { id in s.voiceModes.first { $0.id == id } }.map(row)),
-                  group(16), sectionTitle(L10n.t("modes.secOthers")), hint(L10n.t("modes.othersSub")),
+                  group(6), sectionTitle(L10n.t("modes.secOthers")), hint(L10n.t("modes.othersSub")),
                   card(s.voiceModes.filter { !mainIDs.contains($0.id) }.map(row) + [buttonRow([newBtn])])]
 
         // ── Общее для всех режимов ──
         let g = s.voiceRules
-        views += [group(16), sectionTitle(L10n.t("modes.secCommon")), card([
+        views += [group(6), sectionTitle(L10n.t("modes.secCommon")), card([
             modeSwitch("spaces", g.spaces) { [weak self] v in self?.settings.voiceRules.spaces = v },
             modeSwitch("fillers", g.fillers) { [weak self] v in self?.settings.voiceRules.fillers = v },
             modeSwitch("repeats", g.repeats) { [weak self] v in self?.settings.voiceRules.repeats = v },
             modeSwitch("capitalize", g.capitalize) { [weak self] v in self?.settings.voiceRules.capitalize = v },
+        ]),
+        // Списки правятся редко и занимают много места: отдельной карточкой под своим заголовком,
+        // а не хвостом к четырём переключателям.
+        group(6), sectionTitle(L10n.t("modes.secLists")), card([
             listBlock("fillersRu", g.fillersRu.joined(separator: "\n")) { [weak self] t in
                 self?.settings.voiceRules.fillersRu = ListEditor.lines(t) },
             listBlock("fillersEn", g.fillersEn.joined(separator: "\n")) { [weak self] t in
@@ -3589,7 +3685,7 @@ final class DetailVC: NSViewController {
         ])]
 
         // ── Запасные модели ──
-        views += [group(16), sectionTitle(L10n.t("modes.secProviders")), card([
+        views += [group(6), sectionTitle(L10n.t("modes.secProviders")), card([
             modeRow("ollamaURL", ActionField(s.voiceOllamaURL) { [weak self] v in self?.settings.voiceOllamaURL = v }),
             modeRow("ollamaModel", ActionField(s.voiceOllamaModel, placeholder: "llama3.2") { [weak self] v in
                 self?.settings.voiceOllamaModel = v }),
@@ -3891,7 +3987,7 @@ final class DetailVC: NSViewController {
         let instrTitle = NSTextField(labelWithString: L10n.t("modes.instructions"))
         instrTitle.font = .systemFont(ofSize: 13, weight: .semibold)
         let opt = NSTextField(labelWithString: L10n.t("modes.optional"))
-        opt.font = .systemFont(ofSize: 11); opt.textColor = .tertiaryLabelColor
+        opt.font = .systemFont(ofSize: 12); opt.textColor = .secondaryLabelColor
         let instrHead = NSStackView(views: [instrTitle, opt]); instrHead.alignment = .firstBaseline; instrHead.spacing = 6
         let presetDesc = L10n.t("modes.presetDesc.\(m.preset == .custom ? VoiceMode.Preset.clean.rawValue : m.preset.rawValue)")
         let instr = ListEditor(m.preset == .custom ? m.customPrompt : "", height: 110,
@@ -3985,7 +4081,7 @@ final class DetailVC: NSViewController {
             var f = sheet.frame
             let newH = sheet.frameRect(forContentRect: NSRect(origin: .zero, size: size)).height
             f.origin.y += f.height - newH; f.size.height = newH
-            sheet.setFrame(f, display: true, animate: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+            sheet.setFrame(f, display: true, animate: !Motion.reduced)
         } else {
             sheet.setContentSize(size)
         }
@@ -4212,7 +4308,7 @@ final class DetailVC: NSViewController {
             modeSwitch("smartSpacing", m.smartSpacing) { [weak self] v in self?.editMode { $0.smartSpacing = v } },
             modeSwitch("paragraphs", m.paragraphs) { [weak self] v in self?.editMode { $0.paragraphs = v } },
         ]
-        views += [group(10), sectionTitle(L10n.t("modes.secRules")), card(ruleRows)]
+        views += [group(6), sectionTitle(L10n.t("modes.secRules")), card(ruleRows)]
 
         // ── ИИ [AI] ──
         let aiOn = m.ai != .off
@@ -4236,7 +4332,7 @@ final class DetailVC: NSViewController {
                 self?.editMode { $0.corrections = v } },
             modeSwitch("fmRussian", m.fmRussian, enabled: usesFM) { [weak self] v in self?.editMode { $0.fmRussian = v } },
         ]
-        views += [group(10), sectionTitle(L10n.t("modes.secAI")), card(aiRows)]
+        views += [group(6), sectionTitle(L10n.t("modes.secAI")), card(aiRows)]
         if m.latinTerms, LatinLearned.count > 0 {
             views.append(buttonRow([ActionButton(L10n.t("modes.latinForget") + " (\(LatinLearned.count))") { [weak self] in
                 LatinLearned.clear(); self?.reshow() }]))
@@ -4254,7 +4350,7 @@ final class DetailVC: NSViewController {
         }
 
         // ── Перевод [T] ──
-        views += [group(10), sectionTitle(L10n.t("modes.secTranslate")), card([
+        views += [group(6), sectionTitle(L10n.t("modes.secTranslate")), card([
             modeRow("translate", ActionPopup(VoiceMode.Translate.allCases.map { L10n.t("modes.tr.\($0.rawValue)") },
                                              selected: VoiceMode.Translate.allCases.firstIndex(of: m.translate) ?? 0) { [weak self] i in
                 self?.editMode { $0.translate = VoiceMode.Translate.allCases[i] }; self?.modeChanged() }),
@@ -4271,7 +4367,7 @@ final class DetailVC: NSViewController {
                 EnglishStyle.clear(); self?.reshow() }]))
         }
 
-        views += [group(10), sectionTitle(L10n.t("modes.secTriggers")), card([
+        views += [group(6), sectionTitle(L10n.t("modes.secTriggers")), card([
             listBlock("triggerWords", m.triggerWords.joined(separator: "\n"), height: 56) { [weak self] t in
                 self?.editMode { $0.triggerWords = ListEditor.lines(t) } },
             modeRow("icon", iconPopup(m)),
@@ -5164,7 +5260,7 @@ final class DetailVC: NSViewController {
     }
     private func sub(_ t: String) -> NSTextField { wrappingText(t, size: 13, color: .secondaryLabelColor) }
     private func hint(_ t: String) -> NSTextField {
-        return wrappingText(t, size: 11, color: .tertiaryLabelColor)
+        return wrappingText(t, size: 12, color: .secondaryLabelColor)   // tertiary на 11 pt давал ~2:1, меньше WCAG AA 4.5:1
     }
     private func wrappingText(_ t: String, size: CGFloat, color: NSColor) -> NSTextField {
         let l = WrappingLabel(string: t)
@@ -5296,9 +5392,10 @@ final class DetailVC: NSViewController {
     @objc private func voiceModeChanged(_ s: NSSegmentedControl) { settings.voiceHoldMode = s.selectedSegment == 1 ? "toggle" : "hold" }
     @objc private func toggleVoiceHistory(_ s: NSSwitch) {
         settings.voiceHistoryEnabled = (s.state == .on)
-        // Без истории буфер не пишем. Зависимая строка живёт в «Общих» и перестроится при показе
-        // раздела, поэтому перерисовывать текущий раздел (и сбрасывать прокрутку) незачем.
+        // Без истории буфер не пишем. Строка буфера стоит в той же карточке «Приватности» и
+        // зависит от этого тумблера: перестраиваем страницу, иначе она останется активной.
         ClipboardWatcher.shared.apply()
+        DispatchQueue.main.async { [weak self] in self?.reshow() }
     }
     /// Захват буфера (задача 228). Выключение сразу останавливает новые записи; судьбу уже
     /// собранных решает человек: тумблер не удаляет ничего молча, промах пальцем не стоит
@@ -5760,6 +5857,11 @@ final class CollapsibleRow: NSStackView {
     /// прозрачной), и только потом проявить. При скрытии наоборот: сперва погасить, спрятать в
     /// завершении. Двигается при этом только то, что ниже по стеку, и ровно на высоту строки.
     func setVisible(_ on: Bool, in container: NSView?) {
+        if Motion.reduced {   // reduce motion: без проявления, строка встаёт сразу
+            isHidden = !on; alphaValue = 1
+            container?.layoutSubtreeIfNeeded()
+            return
+        }
         if on {
             alphaValue = 0
             isHidden = false
@@ -5772,7 +5874,7 @@ final class CollapsibleRow: NSStackView {
         } else {
             NSAnimationContext.runAnimationGroup({ ctx in
                 ctx.duration = 0.12
-                ctx.timingFunction = CAMediaTimingFunction(name: .easeIn)
+                ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
                 self.animator().alphaValue = 0
             }, completionHandler: { [weak self, weak container] in
                 self?.isHidden = true
@@ -5856,7 +5958,7 @@ final class ChipFlowView: NSView {
         emptyLabel = nil
         if words.isEmpty {
             let l = NSTextField(labelWithString: emptyText)
-            l.font = .systemFont(ofSize: 12); l.textColor = .tertiaryLabelColor
+            l.font = .systemFont(ofSize: 12); l.textColor = .secondaryLabelColor
             addSubview(l); emptyLabel = l
         } else {
             for w in words { addSubview(makeChip(w)) }

@@ -35,14 +35,16 @@ The interface is available in English, Russian, Portuguese (Brazil) and Spanish.
 **Other**
 - Translate selected text in place with a hotkey (⌃⌥T, Russian ↔ English).
 - Snippets: short abbreviations expand into longer text.
+- Updates itself through Sparkle, if you allow it.
 
 ## Privacy
 
-There are no accounts, no analytics and no update checks. TextKit goes online only in these cases:
+There are no accounts and no analytics. TextKit goes online only in these cases:
 
 - You click Download for a speech recognition model. Models come from huggingface.co.
 - You download an Apple Translation language pack. macOS downloads it.
 - You turn on a cloud AI provider and enter a key. The dictated text is then sent to that provider. Keys are stored in the Keychain.
+- You allow update checks (TextKit asks on the second launch). Once a day it asks github.com whether a newer version exists and downloads it from there. The request carries your IP and the app version, nothing else.
 
 Ollama and LM Studio run on your Mac.
 
@@ -79,13 +81,17 @@ Keep `CMAKE_OSX_DEPLOYMENT_TARGET=14.0`. Without it the library targets the macO
 
 Build [FluidAudio](https://github.com/FluidInference/FluidAudio) as a static library and put the result in `vendor/fluidaudio-prebuilt/`: `libFluidAudio.a`, `Modules/` and `include/`. The build script does not do this for you and stops with an error if the folder is missing.
 
+**Sparkle** (updates)
+
+Download a [Sparkle 2](https://github.com/sparkle-project/Sparkle/releases) release archive and unpack it into `vendor/sparkle/`, so that `vendor/sparkle/Sparkle.framework` and `vendor/sparkle/bin/` exist.
+
 **The app**
 
 ```bash
 ./build-app.sh
 ```
 
-This produces `TextKit.app` in the repository root. To build somewhere else, set `TEXTKIT_BUILD_APP=/path/TextKit.app`. `./install-local.sh` quits a running TextKit and replaces `/Applications/TextKit.app` with the new build.
+This produces `TextKit.app` in the repository root. Local builds have no update feed and never update themselves. To build somewhere else, set `TEXTKIT_BUILD_APP=/path/TextKit.app`. `./install-local.sh` quits a running TextKit and replaces `/Applications/TextKit.app` with the new build.
 
 **Signing.** The script signs with a certificate named "TextKit Dev" if your keychain has one, and falls back to ad-hoc signing otherwise. With ad-hoc signing macOS treats every build as a new app, so you will have to grant permissions again after each rebuild. A self-signed code signing certificate named "TextKit Dev" (Keychain Access → Certificate Assistant) avoids that.
 

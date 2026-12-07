@@ -27,6 +27,7 @@ enum DockPresence {
         }
         NSApp.applicationIconImage = reasons.contains(.history) ? historyIcon : nil
         NSApp.setActivationPolicy(.regular)
+        DispatchQueue.main.async { AppDelegate.installMainMenu() }   // почему: см. installMainMenu
     }
 
     /// ИКОНКА ИЗ БАНДЛА, А НЕ ПОДМЕНЁННАЯ (14.09.2026).
