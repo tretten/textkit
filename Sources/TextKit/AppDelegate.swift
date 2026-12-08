@@ -152,6 +152,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // READY включает exact NOTE_EXIT watcher и receipt-first SPU recovery; если он не готов,
         // GlobeKey/Slap fail-close и не выполняют глобальных мутаций.
         _ = PersistentResourceGuard.start()
+        AppSettings.shared.enableInstantSwitchOnFirstRun()   // до GlobeKey.reconcile: он и заберёт 🌐
         CapsRemap.reconcile()   // Caps-ремап не переживает перезагрузку (переприменить) и не должен
                                 // переживать выключенный тумблер (снять после падения без restore)
         GlobeKey.reconcile()    // роль 🌐: забрать при включённом режиме / вернуть после падения

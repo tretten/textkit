@@ -609,7 +609,20 @@ final class AppSettings {
     // 🌐 есть только на новых маках, поэтому комбинация настраивается: Globe / ⌘Space / ⌃Space /
     // Caps Lock / своя. Работает через ГЛОТАНИЕ события в нашем активном тапе (проверено 24.07:
     // глотание гасит системное действие) — системные настройки НЕ трогаем, всё обратимо.
-    // По умолчанию ВЫКЛ: фича перехватывает клавиши, на которых у человека может висеть своё.
+    // ПО УМОЛЧАНИЮ ВКЛ, НО ТОЛЬКО НОВЫМ УСТАНОВКАМ И ТОЛЬКО ЕСЛИ 🌐 СВОБОДНА (автор 07.12.2026: «должен
+    // быть режимом переключения по умолчанию»). Раньше было ВЫКЛ, потому что фича перехватывает
+    // клавиши, на которых у человека может висеть своё. Это соблюдено: если на 🌐 в системе эмодзи
+    // или диктовка, молча не забираем — человек включит сам и увидит предупреждение. У тех, кто уже
+    // пользуется TextKit, после обновления ничего не меняется.
+    func enableInstantSwitchOnFirstRun() {
+        guard !didShowWelcome,
+              d.object(forKey: "instantSwitchEnabled") == nil,
+              d.object(forKey: "globeSwitchesLayout") == nil,
+              instantSwitchMode == "globe",
+              GlobeKey.current == .nothing || GlobeKey.current == .inputSource else { return }
+        instantSwitchEnabled = true
+        kbLog("instant switch: включено по умолчанию (первый запуск, 🌐 = \(GlobeKey.current))")
+    }
     var instantSwitchEnabled: Bool {
         get {
             if d.object(forKey: "instantSwitchEnabled") == nil { return d.bool(forKey: "globeSwitchesLayout") }  // миграция

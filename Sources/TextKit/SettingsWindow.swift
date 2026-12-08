@@ -953,7 +953,7 @@ final class SidebarVC: NSViewController {
     /// как десятый раздел и сдвинула бы индексную арифметику в `select`, `refreshTitles` и
     /// `firstIndex(of:)`, то есть в трёх местах сразу.
     private let backLink = NSButton()
-    private let verLabel = NSButton()   // версия внизу сайдбара; клик — пасхалка
+    private let verLabel = NSTextField(labelWithString: "")   // версия внизу сайдбара
     private var selectedIndex = 0
 
     override func loadView() {
@@ -985,15 +985,10 @@ final class SidebarVC: NSViewController {
 
         addRows(into: root)
         let ver = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "—"
-        verLabel.isBordered = false
-        verLabel.bezelStyle = .inline
         // С именем версии, как в шапке меню и в «О программе» (Changelog.versionWithName).
-        verLabel.attributedTitle = NSAttributedString(string: "v" + Changelog.versionWithName(ver), attributes: [
+        verLabel.attributedStringValue = NSAttributedString(string: "v" + Changelog.versionWithName(ver), attributes: [
             .foregroundColor: NSColor.tertiaryLabelColor,
             .font: NSFont.monospacedSystemFont(ofSize: 11, weight: .regular)])
-        verLabel.target = self
-        verLabel.action = #selector(versionClicked)
-        verLabel.toolTip = "🐾"
         root.addSubview(verLabel)
 
         if ProcessInfo.processInfo.environment["TEXTKIT_WINSHOT"] == "1" {
@@ -1042,8 +1037,6 @@ final class SidebarVC: NSViewController {
         // оставляем выделение (и правую панель) на том, чего в меню больше нет.
         select(section.flatMap { SettingsSection.sidebarCases.firstIndex(of: $0) } ?? 0, animated: false)
     }
-
-    @objc private func versionClicked() { CueSynth.versionTap() }
 
     override func viewDidLayout() {
         super.viewDidLayout()
@@ -1679,7 +1672,7 @@ final class DetailVC: NSViewController {
         trigKeys.orientation = .horizontal; trigKeys.spacing = 12
 
         var items: [NSView] = [
-            blockTitle("switch.title"),
+            blockTitle("sec.switching"),
             sub(L10n.t("switch.sub")),
             group(8),
             card([
@@ -1897,7 +1890,7 @@ final class DetailVC: NSViewController {
     private var runningAppsList: [String] = []
 
     private func buildExceptions() -> NSView {
-        var views: [NSView] = [blockTitle("exc.appsTitle"), sub(L10n.t("exc.appsSub"))]
+        var views: [NSView] = [blockTitle("sec.exceptions"), sectionTitle(L10n.t("exc.appsTitle")), sub(L10n.t("exc.appsSub"))]
         let apps = ExceptionStore.shared.appModes.keys.sorted { appName($0) < appName($1) }
         if apps.isEmpty {
             let empty = NSTextField(labelWithString: L10n.t("exc.appsEmpty"))
@@ -1946,10 +1939,9 @@ final class DetailVC: NSViewController {
             group(6),
             sectionTitle(L10n.t("exc.title")),
             sub(L10n.t("exc.sub")),
-            addRow,
-            outcome,
-            group(6),
-            ChipFieldView(ignoredView)
+            // Одна карточка на тему (apple-design, 07.12): поле и список, в который оно добавляет.
+            card([padded(addRow), padded(ignoredView)]),
+            outcome
         ])
         // Обучение на отмене: тумблер + чипы выученных слов (крестик на каждом).
         let learnedView = ChipFlowView()
@@ -1964,12 +1956,11 @@ final class DetailVC: NSViewController {
         clearLearnedBtn.bezelStyle = .rounded; clearLearnedBtn.controlSize = .regular
         views.append(contentsOf: [
             group(6),
+            // Тумблер, выученные слова и сброс — одна тема, одна карточка (apple-design, 07.12).
             card([switchRow(L10n.t("learn.title"), L10n.t("learn.sub"), settings.learnOnUndoEnabled,
-                            #selector(toggleLearnOnUndo), key: "learn.title")]),
-            group(DS.itemGap - 4),
-            ChipFieldView(learnedView),
-            group(DS.itemGap - 4),
-            card([buttonRow([clearLearnedBtn])])
+                            #selector(toggleLearnOnUndo), key: "learn.title"),
+                  padded(learnedView),
+                  buttonRow([clearLearnedBtn])])
         ])
         // РЕДКОЕ — В КОНЦЕ (apple-design, 07.12): список спорных пар открывают один раз, поэтому он
         // не стоит между программами и словами, которые правят чаще.
@@ -2319,7 +2310,7 @@ final class DetailVC: NSViewController {
     /// «Приватности» были одни слова. Человек, пришедший с вопросом «что вы обо мне храните», теперь
     /// находит и ответ, и выключатель на одной странице.
     private func buildPrivacy() -> NSView {
-        let perm = NSButton(title: L10n.t("priv.perm"), target: self, action: #selector(openPerms))
+        let perm = NSButton(title: L10n.t(Permissions.isTrusted() ? "priv.permOk" : "priv.perm"), target: self, action: #selector(openPerms))
         perm.bezelStyle = .rounded; perm.controlSize = .regular
         let micGranted = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
         let mic = NSButton(title: L10n.t(micGranted ? "gen.micOk" : "gen.mic"),
@@ -2425,14 +2416,6 @@ final class DetailVC: NSViewController {
                                           trackingMode: .selectOne,
                                           target: self, action: #selector(themeChanged(_:)))
         themeSeg.selectedSegment = themeKeys.firstIndex(of: settings.appTheme) ?? 0
-        // 🍺 Пасхалка (автор, 02.08.2026): «светлое» и «тёмное» в русском это ещё и про пиво.
-        // ⚠️ ТОЛЬКО ЭМОДЗИ, БЕЗ ТЕКСТА. Я сперва написал сюда две остроты, и автор их снял: шутка
-        // такого рода тем смешнее, чем меньше её объясняют. Одна кружка говорит всё сама, а
-        // подпись к ней превращает находку в разъяснение.
-        // Локализация не нужна: эмодзи одинаково читается на всех языках, поэтому literal, а не L10n.
-        // У «Как в системе» подсказки нет: шутка держится на паре, третий пункт её разбавил бы.
-        themeSeg.setToolTip("🍺", forSegment: 1)
-        themeSeg.setToolTip("🍺", forSegment: 2)
 
         // Вид ЗНАЧКА — визуальный выбор квадратными сегментами с реальными значками (автор 23.07).
         // Порядок сегментов = iconStyleKeys. Язык рядом — отдельная галка (работает со всеми).
@@ -2552,144 +2535,13 @@ final class DetailVC: NSViewController {
         ("⌃⌥E", 14, CGEventFlags([.maskControl, .maskAlternate]).rawValue),
     ]
 
-    /// ЗАПИСЬ СВОЕГО СОЧЕТАНИЯ для строк этого окна: вставка сниппета (автор 06.08), смена регистра
-    /// выделенного (автор 11.08).
-    ///
-    /// ⚠️ Намеренно НЕ копируем сюда конечный автомат из `VoiceHotkeyControl`/`TranslateHotkeyControl`:
-    /// он там уже в двух почти одинаковых экземплярах, и третий был бы худшим решением из возможных.
-    /// Пользуемся общей обвязкой: `HotkeyRecording.begin` глушит перехват на время записи (иначе
-    /// набираемое сочетание сработало бы как чужой хоткей), а панель показывает набранное.
-    /// По той же причине запись здесь ОДНА на все строки и параметризуется слотом: вторая строка,
-    /// умеющая записывать своё, не должна означать вторую копию этого автомата.
-    private var hkRecMonitor: Any?
-    /// Что применить, если человек нажмёт «Назначить». Пока nil — применять нечего.
-    private var hkPendingApply: (() -> Void)?
-
-    /// ⚠️ ЗАМОРОЗКА КАНДИДАТА (автор 07.09.2026: «клавиши приходится УДЕРЖИВАТЬ, чтобы назначить»).
-    ///
-    /// Было так: набранное сочетание включало кнопку «Назначить», но следующий же `flagsChanged` —
-    /// то есть отпускание клавиш — перерисовывал панель как незавершённую и кнопку гасил. Значит
-    /// нажать её можно было, только держа сочетание пальцами и целясь мышью. В контролах записи
-    /// для конверсии, диктовки, перевода и мгновенного переключения этого нет с самого начала: там
-    /// кандидат ЗАМОРАЖИВАЕТСЯ и переживает отпускание (см. `HotkeyControl.freeze`). Разъехались
-    /// две реализации, а не задумка, поэтому здесь повторяется ровно та же машинка состояний.
-    private var hkFrozen = false
-    /// Показали отказ, а клавиши ещё физически зажаты: их отпускание по одной приходит обычным
-    /// `flagsChanged` и иначе читалось бы как начало нового набора. Ждём чистого нуля.
-    private var hkAwaitingRelease = false
-    /// Предыдущий набор модификаторов — отличить «отпускает старое» от «начал новое».
-    private var hkLastMods: CGEventFlags = []
-
-    /// Человек начал набирать заново: модификаторы пошли вверх с нуля.
-    private func hkShouldRestart(_ mods: CGEventFlags) -> Bool { !mods.isEmpty && hkLastMods.isEmpty }
-
-    /// Сбросить замороженного кандидата перед новым набором.
-    private func hkRestartIfFrozen() {
-        guard hkFrozen else { return }
-        hkFrozen = false
-        hkPendingApply = nil
-    }
-
-    /// Отказ БЕЗ прерывания записи: причина видна в самой панели, человек жмёт другое сочетание.
-    private func hkWarn(_ text: String, parts: [String]) {
-        hkFrozen = false
-        hkPendingApply = nil
-        hkAwaitingRelease = true
-        HotkeyRecorderPanel.shared.warn(text, parts: parts)
-    }
-
-    /// `what` — что настраиваем (заголовок окна записи), `slot` — чья это комбинация в общем реестре
-    /// (иначе проверка «занято нашей же функцией» ругалась бы на саму настраиваемую строку),
-    /// `apply` получает готовую комбинацию и её подпись вида «⌃⌥U».
+    /// Запись своего сочетания для строк этого окна (сниппет, смена регистра, вставка). Автомат один
+    /// на окно и общий с `ModeHotkeyControl`: `HotkeyComboRecorder` в UIControls.
+    private lazy var hkRecorder = HotkeyComboRecorder(window: { [weak self] in self?.view.window },
+                                                      onDone: { [weak self] in self?.reshow() })
     private func startHotkeyRecording(what: String, slot: HotkeyGuard.Slot,
                                       apply: @escaping (Int, CGEventFlags, String) -> Void) {
-        hkPendingApply = nil
-        // Прошлую запись могли завершить с зажатыми модификаторами — начинаем с чистого состояния.
-        hkFrozen = false; hkAwaitingRelease = false; hkLastMods = []
-        HotkeyRecording.begin(stop: { [weak self] in self?.stopHotkeyRecording() }, in: view.window)
-        HotkeyRecorderPanel.shared.show(what: what, over: view.window,
-                                        onCommit: { [weak self] in self?.commitHotkeyRecording() },
-                                        onCancel: { [weak self] in self?.stopHotkeyRecording() })
-        hkRecMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { [weak self] e in
-            guard let self else { return nil }
-            // Продлеваем сторожа записи: человек перебирает варианты, это не простой. Второй пункт
-            // того же расхождения двух реализаций — в контролах `UIControls` строка есть с самого
-            // начала, здесь её не было, и запись умирала через 90 секунд подбора.
-            HotkeyRecording.noteActivity()
-            let mods = CGEventFlags(rawValue: UInt64(e.modifierFlags.rawValue))
-                .intersection([.maskCommand, .maskControl, .maskAlternate, .maskShift])
-            if e.type == .keyDown {
-                guard e.keyCode != 53 else { self.stopHotkeyRecording(); return nil }
-                self.hkRestartIfFrozen()
-                // Одиночная клавиша без модификаторов отобрала бы у человека обычный ввод.
-                guard !mods.isEmpty else {
-                    self.hkWarn(L10n.t("snip.needMods"), parts: HotkeyRecorderPanel.parts(mods: mods))
-                    return nil
-                }
-                let parts = HotkeyRecorderPanel.parts(mods: mods,
-                                                      keyLabel: KeyLabels.symbol(forKeyCode: Int(e.keyCode)))
-                // Общий вердикт, как у остальных контролов: жёсткое запрещаем, мягкое показываем и
-                // отдаём решение человеку. Своих правил здесь нет намеренно.
-                switch HotkeyGuard.verdict(keyCode: Int(e.keyCode), mods: mods) {
-                case .blocked(let busy):
-                    self.hkWarn(HotkeyGuard.busyMessage(busy), parts: parts)
-                    return nil
-                case .warn(let who):
-                    self.armHotkey(keyCode: Int(e.keyCode), mods: mods, parts: parts, slot: slot,
-                                   apply: apply, warning: HotkeyGuard.conflictMessage(who))
-                case .ok:
-                    self.armHotkey(keyCode: Int(e.keyCode), mods: mods, parts: parts, slot: slot,
-                                   apply: apply, warning: nil)
-                }
-                return nil
-            }
-            // flagsChanged: живой показ зажатых модификаторов — и только он.
-            if self.hkAwaitingRelease {
-                self.hkLastMods = mods
-                if mods.isEmpty { self.hkAwaitingRelease = false }
-                return nil
-            }
-            // Кандидат заморожен: отпускание клавиш его не трогает, кнопка «Назначить» остаётся живой.
-            // Сбрасываем, только когда человек начал набирать заново (модификаторы пошли вверх с нуля).
-            if self.hkFrozen, !self.hkShouldRestart(mods) { self.hkLastMods = mods; return nil }
-            self.hkRestartIfFrozen()
-            self.hkLastMods = mods
-            // Пустой набор не рисуем: иначе отпускание затирало бы предупреждение о конфликте.
-            if !mods.isEmpty {
-                HotkeyRecorderPanel.shared.render(parts: HotkeyRecorderPanel.parts(mods: mods), complete: false)
-            }
-            return nil
-        }
-    }
-
-    /// Кандидат набран и показан. Настройки НЕ трогаем до нажатия «Назначить»: так человек успевает
-    /// прочитать предупреждение и передумать, а не узнаёт о конфликте после того, как всё применилось.
-    private func armHotkey(keyCode: Int, mods: CGEventFlags, parts: [String], slot: HotkeyGuard.Slot,
-                           apply: @escaping (Int, CGEventFlags, String) -> Void, warning: String?) {
-        if let busy = HotkeyGuard.ourBusy(mode: "key", keyCode: keyCode, mods: mods.rawValue, excluding: slot) {
-            hkWarn(String(format: L10n.t("hkrec.warn.ours"), busy), parts: parts)
-            return
-        }
-        hkPendingApply = { apply(keyCode, mods, parts.joined()) }
-        // Замораживаем: набранное остаётся на экране и переживает отпускание клавиш.
-        hkFrozen = true
-        HotkeyRecorderPanel.shared.render(parts: parts, complete: true, warning: warning)
-    }
-
-    private func commitHotkeyRecording() {
-        let apply = hkPendingApply
-        stopHotkeyRecording()
-        apply?()
-        reshow()
-    }
-
-    private func stopHotkeyRecording() {
-        if let m = hkRecMonitor { NSEvent.removeMonitor(m); hkRecMonitor = nil }
-        hkPendingApply = nil
-        hkFrozen = false; hkAwaitingRelease = false; hkLastMods = []
-        HotkeyRecording.end()
-        HotkeyRecorderPanel.shared.hide()
-        reshow()
+        hkRecorder.start(what: what, slot: slot, apply: apply)
     }
 
     private func startSnippetHotkeyRecording() {
@@ -3047,22 +2899,7 @@ final class DetailVC: NSViewController {
     }
 
     @objc private func toggleInstantSwitch(_ s: NSSwitch) {
-        if s.state == .on {
-            let shadowed = InstantSwitchControl.shadows(mode: settings.instantSwitchMode,
-                                                        keyCode: settings.instantSwitchKeyCode,
-                                                        mods: settings.instantSwitchMods)
-            if let shadowed {
-                let a = NSAlert()
-                a.messageText = L10n.t("is.warn.title")
-                a.informativeText = String(format: L10n.t("is.warn.body"), shadowed)
-                a.addButton(withTitle: L10n.t("is.warn.ok"))
-                a.addButton(withTitle: L10n.t("common.cancel"))
-                guard a.runModal() == .alertFirstButtonReturn else { s.state = .off; return }
-            }
-        }
-        settings.instantSwitchEnabled = (s.state == .on)
-        CapsRemap.reconcile()   // Caps-режим живёт через hidutil-ремап — синхронизируем с тумблером
-        GlobeKey.reconcile()    // 🌐-режим: забрать клавишу у системы живьём / вернуть как было
+        if !InstantSwitchControl.setEnabled(s.state == .on) { s.state = .off }
         reshow()
     }
 
@@ -3163,10 +3000,10 @@ final class DetailVC: NSViewController {
             sectionTitle(L10n.t("about.whatTitle")),
             // Хоткеи в описании — ТЕКУЩИЕ пользовательские, а не зашитые: инструкция,
             // которая расходится с настройками, хуже отсутствующей.
-            sub(String(format: L10n.t("about.what"), hotkeyDisplayString())),
+            sub(L10n.t("about.what")),
             group(8),
             sectionTitle(L10n.t("about.canTitle")),
-            sub(String(format: L10n.t("about.can"), hotkeyDisplayString())),
+            sub(L10n.t("about.can")),
             group(8),
             sectionTitle(L10n.t("about.nuanceTitle")),
             sub(L10n.t("about.nuance")),
@@ -3180,12 +3017,16 @@ final class DetailVC: NSViewController {
     }
     /// Тумблер автопроверки и «Проверить сейчас». В dev-сборке апдейтера нет — блока тоже.
     private func updateViews() -> [NSView] {
-        guard let updater = Updater.controller?.updater else { return [] }
+        let updater = Updater.controller?.updater
         let checkBtn = NSButton(title: L10n.t("upd.check"), target: self, action: #selector(checkForUpdates))
         checkBtn.bezelStyle = .rounded; checkBtn.controlSize = .regular
+        // В dev-сборке ленты нет (иначе прод-DMG перезаписал бы её), но карточку показываем
+        // неактивной: без неё человек ищет кнопку и не понимает, что обновления есть (автор 07.12).
+        checkBtn.isEnabled = updater != nil
         return [group(8),
-                card([switchRow(L10n.t("upd.auto"), L10n.t("upd.autoSub"), updater.automaticallyChecksForUpdates,
-                                #selector(toggleAutoCheck), key: "upd.auto"),
+                card([switchRow(L10n.t("upd.auto"), L10n.t(updater == nil ? "upd.devOff" : "upd.autoSub"),
+                                updater?.automaticallyChecksForUpdates ?? false,
+                                #selector(toggleAutoCheck), enabled: updater != nil, key: "upd.auto"),
                       buttonRow([checkBtn])])]
     }
     @objc private func toggleAutoCheck(_ s: NSSwitch) {
@@ -3215,17 +3056,13 @@ final class DetailVC: NSViewController {
         let fmt = NumberFormatter(); fmt.numberStyle = .decimal; fmt.groupingSeparator = " "
         return fmt.string(from: NSNumber(value: n)) ?? "\(n)"
     }
-    /// Версия как кликабельный текст — пасхалка: клик = «мяу».
     private func versionValue(_ s: String) -> NSView {
-        let b = NSButton(title: s, target: self, action: #selector(meowEasterEgg))
-        b.isBordered = false; b.bezelStyle = .inline
-        b.attributedTitle = NSAttributedString(string: s, attributes: [
-            .foregroundColor: NSColor.secondaryLabelColor, .font: NSFont.systemFont(ofSize: 13)])
-        b.toolTip = "🐾"
-        b.setContentHuggingPriority(.required, for: .horizontal)
-        return b
+        let l = NSTextField(labelWithString: s)
+        l.textColor = .secondaryLabelColor; l.font = .systemFont(ofSize: 13)
+        l.isSelectable = true
+        l.setContentHuggingPriority(.required, for: .horizontal)
+        return l
     }
-    @objc private func meowEasterEgg() { CueSynth.versionTap() }
 
     private var welcomeTourWC: WelcomeWindowController?
     @objc private func showWelcomeTour() {
@@ -3362,7 +3199,7 @@ final class DetailVC: NSViewController {
             sectionTitle(L10n.t("voice.grpTranslate")),
             sub(L10n.t("voice.trSub")),
             card([
-                stackedControlRow(L10n.t("voice.trHotkey"), hstack(modeHotkeyControls(translateMode)), key: "voice.trHotkey"),
+                stackedControlRow(L10n.t("voice.trHotkey"), modeHotkeyControl(VoiceMode.translateID), key: "voice.trHotkey"),
                 stackedControlRow(L10n.t("voice.trTarget"), translateTargetControl(), key: "voice.trTarget"),
             ]),
             group(6),
@@ -3814,7 +3651,7 @@ final class DetailVC: NSViewController {
         text.setContentHuggingPriority(.defaultLow, for: .horizontal)
 
         var trailing: [NSView] = []
-        if let hk = m.hotkey { trailing.append(keyBadge(Self.hotkeyTitle(hk))) }
+        if let hk = m.hotkey { trailing.append(keyBadge(ModeHotkeyControl.title(hk))) }
         let more = NSButton(image: NSImage(systemSymbolName: "ellipsis", accessibilityDescription: L10n.t("modes.more"))!,
                             target: nil, action: nil)
         more.isBordered = false; more.contentTintColor = .secondaryLabelColor
@@ -3973,7 +3810,7 @@ final class DetailVC: NSViewController {
         name.font = .systemFont(ofSize: 17, weight: .semibold)   // размер заголовка листа в macOS, не iOS
         let header = leftAlign(name)
 
-        let act: [NSView] = [sheetLabel(L10n.t("modes.activateBy"))] + modeHotkeyControls(m)
+        let act: [NSView] = [sheetLabel(L10n.t("modes.activateBy")), modeHotkeyControl(m.id)]
 
         // «…или когда я в [Telegram ×] [+ Добавить]»
         var apps: [NSView] = [sheetLabel(L10n.t("modes.orInApps"))]
@@ -4092,82 +3929,6 @@ final class DetailVC: NSViewController {
     private func sheetRow(_ v: [NSView]) -> NSView {
         let r = NSStackView(views: v); r.spacing = 8; r.alignment = .centerY; return leftAlign(r)
     }
-    /// Одиночные модификаторы для хоткея режима: keyCode стороны и общая маска (как у диктовки).
-    /// Подпись хоткея режима на текущем языке. Сохранённая `label` записана на языке момента записи,
-    /// поэтому одиночный модификатор («правый ⌥») собираем заново по коду клавиши.
-    static func hotkeyTitle(_ h: VoiceMode.Hotkey) -> String {
-        guard h.kind == "modkey", let k = modeModkeys.first(where: { $0.code == h.keyCode }) else { return h.label }
-        return L10n.t(k.label)
-    }
-    static let modeModkeys: [(code: Int, mask: CGEventFlags, label: String)] = [
-        (61, .maskAlternate, "hk.rOpt"), (58, .maskAlternate, "hk.lOpt"),
-        (54, .maskCommand, "hk.rCmd"),   (55, .maskCommand, "hk.lCmd"),
-        (60, .maskShift, "hk.rShift"),   (56, .maskShift, "hk.lShift"),
-        (62, .maskControl, "hk.rCtrl"),  (59, .maskControl, "hk.lCtrl"),
-        (63, .maskSecondaryFn, "hk.fn"),
-    ]
-
-    /// «[хоткей ▾] [удержание/переключение ▾]» режима. Одиночные модификаторы — прямо в списке
-    /// (правый ⇧, левый ⌥…), сочетание с клавишей — через запись. Тот же контрол стоит в листе
-    /// режима и в «Голосовом наборе» у хоткея перевода.
-    private func modeHotkeyControls(_ m: VoiceMode) -> [NSView] {
-        let mk = Self.modeModkeys
-        var hkTitles = [L10n.t("modes.noHotkeyItem")] + mk.map { L10n.t($0.label) }
-        var hkSel = 0
-        if let h = m.hotkey {
-            if h.kind == "modkey", let i = mk.firstIndex(where: { $0.code == h.keyCode }) { hkSel = i + 1 }
-            else { hkTitles.append(Self.hotkeyTitle(h)); hkSel = hkTitles.count - 1 }
-        }
-        hkTitles.append(L10n.t("modes.hotkeyRecord"))
-        let hk = ActionPopup(hkTitles, selected: hkSel) { [weak self] i in
-            guard let self else { return }
-            if i == 0 {
-                self.settings.voiceModes = self.settings.voiceModes.map { var x = $0; if x.id == m.id { x.hotkey = nil }; return x }
-                self.modeChanged(); return
-            }
-            if i <= mk.count {
-                let k = mk[i - 1]
-                self.assignModeHotkey(m, .init(mode: m.hotkey?.mode ?? "key", keyCode: k.code,
-                                               mods: k.mask.rawValue, label: L10n.t(k.label), kind: "modkey"))
-                return
-            }
-            if i == hkTitles.count - 1 {
-                self.startHotkeyRecording(what: L10n.t("modes.hotkey") + " · " + m.title, slot: .voiceMode) { [weak self] code, mods, label in
-                    self?.assignModeHotkey(m, .init(mode: m.hotkey?.mode ?? "key", keyCode: code, mods: mods.rawValue, label: label))
-                }
-                self.modeChanged()   // вернуть список к текущему значению, пока идёт запись
-            }
-        }
-        guard let h = m.hotkey else { return [hk] }
-        let styles = ["key", "hold", "toggle"]
-        return [hk, ActionPopup(styles.map { L10n.t("modes.hkStyle.\($0)") },
-                                selected: styles.firstIndex(of: h.mode) ?? 0) { [weak self] i in
-            guard let self else { return }
-            self.settings.voiceModes = self.settings.voiceModes.map { var x = $0; if x.id == m.id { x.hotkey?.mode = styles[i] }; return x }
-        }]
-    }
-
-    /// Назначить хоткей режиму. Занят другой функцией TextKit — отказ с объяснением;
-    /// занят другим режимом — снимаем у того (одно нажатие — один режим).
-    private func assignModeHotkey(_ m: VoiceMode, _ hk: VoiceMode.Hotkey) {
-        if hk.kind == "modkey",
-           let busy = HotkeyGuard.ourBusy(mode: "modkey", keyCode: hk.keyCode, mods: hk.mods, excluding: .voiceMode) {
-            let a = NSAlert()
-            a.messageText = String(format: L10n.t("modes.hotkeyBusy"), hk.label, busy)
-            a.addButton(withTitle: "OK")
-            if let w = modeSheet ?? view.window { a.beginSheetModal(for: w) { _ in } }
-            modeChanged()
-            return
-        }
-        // Режим перевода могли удалить, а хоткей ему назначают из «Голосового набора» — возвращаем.
-        let list = settings.voiceModes.contains { $0.id == m.id } ? settings.voiceModes : settings.voiceModes + [m]
-        settings.voiceModes = list.map { var x = $0
-            if x.id == m.id { x.hotkey = hk }
-            else if let o = x.hotkey, o.keyCode == hk.keyCode, o.mods == hk.mods, o.kind == hk.kind { x.hotkey = nil }
-            return x }
-        modeChanged()
-    }
-
     /// Чип приложения: название и отдельный «×». Клик по названию ничего не удаляет.
     private func appChip(_ name: String, remove: @escaping () -> Void) -> NSView {
         let l = NSTextField(labelWithString: name); l.font = .systemFont(ofSize: 12)
@@ -4846,6 +4607,9 @@ final class DetailVC: NSViewController {
         settings.voiceModes.first { $0.id == VoiceMode.translateID }
             ?? VoiceMode.builtins.first { $0.id == VoiceMode.translateID }!
     }
+    private func modeHotkeyControl(_ id: String) -> ModeHotkeyControl {
+        let c = ModeHotkeyControl(modeID: id); c.onChange = { [weak self] in self?.modeChanged() }; return c
+    }
     private func hstack(_ v: [NSView]) -> NSView { let r = NSStackView(views: v); r.spacing = 8; return r }
 
     /// Языки Apple Translation (коды без региона). nil — ещё не загружены.
@@ -4937,6 +4701,12 @@ final class DetailVC: NSViewController {
         ])
         return c
     }
+    /// Произвольный вид строкой карточки: те же поля, что у строк настроек.
+    private func padded(_ v: NSView) -> NSView {
+        let s = NSStackView(views: [v]); s.orientation = .vertical; s.alignment = .width
+        s.edgeInsets = NSEdgeInsets(top: 10, left: 14, bottom: 10, right: 14)
+        return s
+    }
     private func hairline() -> NSView {
         let wrap = NSView(); wrap.translatesAutoresizingMaskIntoConstraints = false
         let line = HairlineView(); line.wantsLayer = true
@@ -4953,13 +4723,13 @@ final class DetailVC: NSViewController {
     }
     /// Строка-переключатель: заголовок (+подзаголовок) слева, NSSwitch справа (on = coral через accent).
     private func switchRow(_ title: String, _ subtitle: String?, _ on: Bool, _ action: Selector,
-                           help: String? = nil, key: String? = nil, wraps: Bool = false) -> NSView {
+                           help: String? = nil, key: String? = nil, wraps: Bool = true) -> NSView {
         let sw = NSSwitch(); sw.state = on ? .on : .off; sw.target = self; sw.action = action
         return settingRow(title, subtitle, trailing: sw, help: help, key: key, wraps: wraps)
     }
     /// Вариант switchRow с возможностью приглушить (серый + недоступен) — для зависимых настроек.
     private func switchRow(_ title: String, _ subtitle: String?, _ on: Bool, _ action: Selector,
-                           enabled: Bool, help: String? = nil, key: String? = nil, wraps: Bool = false) -> NSView {
+                           enabled: Bool, help: String? = nil, key: String? = nil, wraps: Bool = true) -> NSView {
         let sw = NSSwitch(); sw.state = on ? .on : .off; sw.target = self; sw.action = action
         sw.isEnabled = enabled
         let row = settingRow(title, subtitle, trailing: sw, help: help, key: key, wraps: wraps)
@@ -4979,7 +4749,7 @@ final class DetailVC: NSViewController {
     /// Строка с произвольным контролом справа (popup / segmented / hotkey).
     private func controlRow(_ title: String, _ control: NSView, enabled: Bool = true,
                             subtitle: String? = nil, help: String? = nil, key: String? = nil,
-                            wraps: Bool = false) -> NSView {
+                            wraps: Bool = true) -> NSView {
         control.setContentHuggingPriority(.required, for: .horizontal)
         // Popup и поле ввода уступают ширину заголовку (пол 300 в settingRow); составные контролы
         // и сегменты — нет: сжатые, они теряют кнопки и сегменты.
@@ -5069,7 +4839,7 @@ final class DetailVC: NSViewController {
     /// видит приложение впервые, и обрезанное «Переключит…» там хуже, чем лишние двадцать пунктов
     /// высоты. Высота строки задана как `>= 44`, поэтому она просто вырастет.
     private func settingRow(_ title: String, _ subtitle: String?, trailing: NSView,
-                            help: String? = nil, key: String? = nil, wraps: Bool = false) -> NSView {
+                            help: String? = nil, key: String? = nil, wraps: Bool = true) -> NSView {
         // ⚠️ У ПЕРЕНОСИМОЙ ПОДПИСИ ШИРИНУ СЧИТАЕМ ПО ФАКТУ, А НЕ ПО КОНСТАНТЕ. `RowMetrics.wideControl`
         // это ЗАПАС под самый широкий контрол в проекте, и для узкой строки он съедал половину
         // колонки: текст переносился на пять строк рядом с пустым местом (снимок 15.08).
@@ -5084,8 +4854,9 @@ final class DetailVC: NSViewController {
         if truncates(title, font: l.font!, within: avail) { l.toolTip = title }
         let textCol: NSView
         if let sub = subtitle {
-            // Однострочная подсказка с усечением «…»; полный текст — в tooltip ТОЛЬКО когда не
-            // умещается (откат правки с переносом на 2 строки — она ломала выравнивание).
+            // ПОДСКАЗКА ПЕРЕНОСИТСЯ (apple-design, 07.12): обрезанное «…» пояснение читалось как
+            // поломка, а полный текст прятался за «i». Раньше перенос откатывали из-за выравнивания;
+            // ветка `wraps` с тех пор резервирует место по реальной ширине контрола. Проверено снимками.
             let s: NSTextField
             if wraps {
                 s = wrappingText(sub, size: 11, color: .secondaryLabelColor)
@@ -5231,7 +5002,6 @@ final class DetailVC: NSViewController {
                 || v is NSSegmentedControl   // переключатель движка — две широкие кнопки на всю ширину
                 || v is NSButton   // чекбоксы: пин к ширине колонки → длинная подпись переносится, не торчит
                 || v is ChipFlowView   // поток чипов — знает ширину для переноса + считает высоту
-                || v is ChipFieldView  // поле-обрамление вокруг чипов — во всю ширину колонки
                 || ((v as? NSTextField)?.maximumNumberOfLines == 0)
             if wide { v.widthAnchor.constraint(equalTo: s.widthAnchor).isActive = true }
         }
@@ -6024,36 +5794,5 @@ final class ChipFlowView: NSView {
     private func setHeight(_ h: CGFloat) {
         let hh = max(h, 24)
         if abs(heightC.constant - hh) > 0.5 { heightC.constant = hh }
-    }
-}
-
-/// Поле-контейнер для потока чипов (исключения / выученные слова): округлая рамка + фон, как у
-/// поля ввода. Высота следует за ChipFlowView внутри (тот считает высоту по числу строк чипов) —
-/// поле само растёт, когда слов больше. Чтобы чипы не «висели в воздухе» без обрамления.
-final class ChipFieldView: NSView {
-    init(_ chips: ChipFlowView) {
-        super.init(frame: .zero)
-        translatesAutoresizingMaskIntoConstraints = false
-        wantsLayer = true
-        layer?.cornerRadius = 8
-        layer?.borderWidth = 1
-        chips.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(chips)
-        let p: CGFloat = 10
-        NSLayoutConstraint.activate([
-            chips.leadingAnchor.constraint(equalTo: leadingAnchor, constant: p),
-            chips.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -p),
-            chips.topAnchor.constraint(equalTo: topAnchor, constant: p),
-            chips.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -p)
-        ])
-        applyColors()
-    }
-    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
-    override func viewDidChangeEffectiveAppearance() { super.viewDidChangeEffectiveAppearance(); applyColors() }
-    private func applyColors() {
-        effectiveAppearance.performAsCurrentDrawingAppearance {
-            layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.04).cgColor
-            layer?.borderColor = NSColor.separatorColor.cgColor
-        }
     }
 }

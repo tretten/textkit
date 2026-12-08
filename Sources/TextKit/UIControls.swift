@@ -1536,6 +1536,25 @@ final class InstantSwitchControl: NSView {
         ("Right ⌃",               "modkey", 62, CGEventFlags.maskControl.rawValue),
     ]
 
+    /// Включить/выключить мгновенное переключение (общий путь настроек и приветствия). Включая, честно
+    /// предупреждает, какое системное действие комбинация затеняет; `false` — человек отказался.
+    @discardableResult
+    static func setEnabled(_ on: Bool) -> Bool {
+        let s = AppSettings.shared
+        if on, let shadowed = shadows(mode: s.instantSwitchMode, keyCode: s.instantSwitchKeyCode, mods: s.instantSwitchMods) {
+            let a = NSAlert()
+            a.messageText = L10n.t("is.warn.title")
+            a.informativeText = String(format: L10n.t("is.warn.body"), shadowed)
+            a.addButton(withTitle: L10n.t("is.warn.ok"))
+            a.addButton(withTitle: L10n.t("common.cancel"))
+            guard a.runModal() == .alertFirstButtonReturn else { return false }
+        }
+        s.instantSwitchEnabled = on
+        CapsRemap.reconcile()   // Caps-режим живёт через hidutil-ремап — синхронизируем с тумблером
+        GlobeKey.reconcile()    // 🌐-режим: забрать клавишу у системы живьём / вернуть как было
+        return true
+    }
+
     /// Что системного затеняет эта комбинация — для честного предупреждения.
     static func shadows(mode: String, keyCode: Int, mods: UInt64) -> String? {
         let f = CGEventFlags(rawValue: mods)
@@ -2012,4 +2031,253 @@ final class ModePicker: NSView {
     override func mouseEntered(with event: NSEvent) { mouseMoved(with: event) }
     override func mouseExited(with event: NSEvent) { if !hoverPinned { hover = nil } }
     override func resetCursorRects() { addCursorRect(bounds, cursor: .pointingHand) }
+}
+
+/// Запись своего сочетания «клавиша + модификаторы»: общий автомат для окна настроек и приветствия.
+/// `HotkeyRecording.begin` глушит перехват на время записи, панель показывает набранное, кандидат
+/// замораживается и живёт до «Назначить». Проверка занятости идёт через общий `HotkeyGuard`.
+final class HotkeyComboRecorder {
+    private var monitor: Any?
+    private let window: () -> NSWindow?
+    private let onDone: () -> Void
+    init(window: @escaping () -> NSWindow?, onDone: @escaping () -> Void) { self.window = window; self.onDone = onDone }
+    /// Контрол-владелец могут пересоздать посреди записи (перерисовка страницы, закрытие окна):
+    /// тогда гасим запись сами, иначе панель повисла бы с мёртвыми кнопками, а перехват молчал.
+    deinit { if monitor != nil { teardown() } }
+    /// Что применить, если человек нажмёт «Назначить». Пока nil — применять нечего.
+    private var pendingApply: (() -> Void)?
+
+    /// ⚠️ ЗАМОРОЗКА КАНДИДАТА (автор 07.09.2026: «клавиши приходится УДЕРЖИВАТЬ, чтобы назначить»).
+    ///
+    /// Было так: набранное сочетание включало кнопку «Назначить», но следующий же `flagsChanged` —
+    /// то есть отпускание клавиш — перерисовывал панель как незавершённую и кнопку гасил. Значит
+    /// нажать её можно было, только держа сочетание пальцами и целясь мышью. В контролах записи
+    /// для конверсии, диктовки, перевода и мгновенного переключения этого нет с самого начала: там
+    /// кандидат ЗАМОРАЖИВАЕТСЯ и переживает отпускание (см. `HotkeyControl.freeze`). Разъехались
+    /// две реализации, а не задумка, поэтому здесь повторяется ровно та же машинка состояний.
+    private var frozen = false
+    /// Показали отказ, а клавиши ещё физически зажаты: их отпускание по одной приходит обычным
+    /// `flagsChanged` и иначе читалось бы как начало нового набора. Ждём чистого нуля.
+    private var awaitingRelease = false
+    /// Предыдущий набор модификаторов — отличить «отпускает старое» от «начал новое».
+    private var lastMods: CGEventFlags = []
+
+    /// Человек начал набирать заново: модификаторы пошли вверх с нуля.
+    private func shouldRestart(_ mods: CGEventFlags) -> Bool { !mods.isEmpty && lastMods.isEmpty }
+
+    /// Сбросить замороженного кандидата перед новым набором.
+    private func restartIfFrozen() {
+        guard frozen else { return }
+        frozen = false
+        pendingApply = nil
+    }
+
+    /// Отказ БЕЗ прерывания записи: причина видна в самой панели, человек жмёт другое сочетание.
+    private func warn(_ text: String, parts: [String]) {
+        frozen = false
+        pendingApply = nil
+        awaitingRelease = true
+        HotkeyRecorderPanel.shared.warn(text, parts: parts)
+    }
+
+    /// `what` — что настраиваем (заголовок окна записи), `slot` — чья это комбинация в общем реестре
+    /// (иначе проверка «занято нашей же функцией» ругалась бы на саму настраиваемую строку),
+    /// `apply` получает готовую комбинацию и её подпись вида «⌃⌥U».
+    func start(what: String, slot: HotkeyGuard.Slot,
+                                      apply: @escaping (Int, CGEventFlags, String) -> Void) {
+        if monitor != nil { teardown() }
+        pendingApply = nil
+        // Прошлую запись могли завершить с зажатыми модификаторами — начинаем с чистого состояния.
+        frozen = false; awaitingRelease = false; lastMods = []
+        HotkeyRecording.begin(stop: { [weak self] in self?.stop() }, in: window())
+        HotkeyRecorderPanel.shared.show(what: what, over: window(),
+                                        onCommit: { [weak self] in self?.commit() },
+                                        onCancel: { [weak self] in self?.stop() })
+        monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { [weak self] e in
+            guard let self else { return nil }
+            // Продлеваем сторожа записи: человек перебирает варианты, это не простой. Второй пункт
+            // того же расхождения двух реализаций — в контролах `UIControls` строка есть с самого
+            // начала, здесь её не было, и запись умирала через 90 секунд подбора.
+            HotkeyRecording.noteActivity()
+            let mods = CGEventFlags(rawValue: UInt64(e.modifierFlags.rawValue))
+                .intersection([.maskCommand, .maskControl, .maskAlternate, .maskShift])
+            if e.type == .keyDown {
+                guard e.keyCode != 53 else { self.stop(); return nil }
+                self.restartIfFrozen()
+                // Одиночная клавиша без модификаторов отобрала бы у человека обычный ввод.
+                guard !mods.isEmpty else {
+                    self.warn(L10n.t("snip.needMods"), parts: HotkeyRecorderPanel.parts(mods: mods))
+                    return nil
+                }
+                let parts = HotkeyRecorderPanel.parts(mods: mods,
+                                                      keyLabel: KeyLabels.symbol(forKeyCode: Int(e.keyCode)))
+                // Общий вердикт, как у остальных контролов: жёсткое запрещаем, мягкое показываем и
+                // отдаём решение человеку. Своих правил здесь нет намеренно.
+                switch HotkeyGuard.verdict(keyCode: Int(e.keyCode), mods: mods) {
+                case .blocked(let busy):
+                    self.warn(HotkeyGuard.busyMessage(busy), parts: parts)
+                    return nil
+                case .warn(let who):
+                    self.arm(keyCode: Int(e.keyCode), mods: mods, parts: parts, slot: slot,
+                                   apply: apply, warning: HotkeyGuard.conflictMessage(who))
+                case .ok:
+                    self.arm(keyCode: Int(e.keyCode), mods: mods, parts: parts, slot: slot,
+                                   apply: apply, warning: nil)
+                }
+                return nil
+            }
+            // flagsChanged: живой показ зажатых модификаторов — и только он.
+            if self.awaitingRelease {
+                self.lastMods = mods
+                if mods.isEmpty { self.awaitingRelease = false }
+                return nil
+            }
+            // Кандидат заморожен: отпускание клавиш его не трогает, кнопка «Назначить» остаётся живой.
+            // Сбрасываем, только когда человек начал набирать заново (модификаторы пошли вверх с нуля).
+            if self.frozen, !self.shouldRestart(mods) { self.lastMods = mods; return nil }
+            self.restartIfFrozen()
+            self.lastMods = mods
+            // Пустой набор не рисуем: иначе отпускание затирало бы предупреждение о конфликте.
+            if !mods.isEmpty {
+                HotkeyRecorderPanel.shared.render(parts: HotkeyRecorderPanel.parts(mods: mods), complete: false)
+            }
+            return nil
+        }
+    }
+
+    /// Кандидат набран и показан. Настройки НЕ трогаем до нажатия «Назначить»: так человек успевает
+    /// прочитать предупреждение и передумать, а не узнаёт о конфликте после того, как всё применилось.
+    private func arm(keyCode: Int, mods: CGEventFlags, parts: [String], slot: HotkeyGuard.Slot,
+                           apply: @escaping (Int, CGEventFlags, String) -> Void, warning: String?) {
+        if let busy = HotkeyGuard.ourBusy(mode: "key", keyCode: keyCode, mods: mods.rawValue, excluding: slot) {
+            warn(String(format: L10n.t("hkrec.warn.ours"), busy), parts: parts)
+            return
+        }
+        pendingApply = { apply(keyCode, mods, parts.joined()) }
+        // Замораживаем: набранное остаётся на экране и переживает отпускание клавиш.
+        frozen = true
+        HotkeyRecorderPanel.shared.render(parts: parts, complete: true, warning: warning)
+    }
+
+    private func commit() {
+        let apply = pendingApply
+        teardown()
+        apply?()
+        onDone()
+    }
+
+    private func stop() { teardown(); onDone() }
+
+    private func teardown() {
+        if let m = monitor { NSEvent.removeMonitor(m); monitor = nil }
+        pendingApply = nil
+        frozen = false; awaitingRelease = false; lastMods = []
+        HotkeyRecording.end()
+        HotkeyRecorderPanel.shared.hide()
+    }
+}
+
+/// «[хоткей ▾] [удержание/переключение ▾]» одного голосового режима. Одиночные модификаторы — прямо
+/// в списке (правый ⇧, левый ⌥…), сочетание с клавишей — через запись. Один контрол на настройки
+/// (лист режима, «Перевод диктовки») и приветствие; хранилище то же — `AppSettings.voiceModes`.
+final class ModeHotkeyControl: NSStackView {
+    private let settings = AppSettings.shared
+    private let modeID: String
+    private lazy var recorder = HotkeyComboRecorder(window: { [weak self] in self?.window },
+                                                    onDone: { [weak self] in self?.rebuild() })
+    /// Позвать после правки — страница снаружи перерисует то, что зависит от хоткея (бейдж в списке).
+    var onChange: (() -> Void)?
+
+    /// Одиночные модификаторы: keyCode стороны и общая маска (как у диктовки).
+    static let modkeys: [(code: Int, mask: CGEventFlags, label: String)] = [
+        (61, .maskAlternate, "hk.rOpt"), (58, .maskAlternate, "hk.lOpt"),
+        (54, .maskCommand, "hk.rCmd"),   (55, .maskCommand, "hk.lCmd"),
+        (60, .maskShift, "hk.rShift"),   (56, .maskShift, "hk.lShift"),
+        (62, .maskControl, "hk.rCtrl"),  (59, .maskControl, "hk.lCtrl"),
+        (63, .maskSecondaryFn, "hk.fn"),
+    ]
+
+    /// Подпись хоткея на текущем языке. Сохранённая `label` записана на языке момента записи,
+    /// поэтому одиночный модификатор («правый ⌥») собираем заново по коду клавиши.
+    static func title(_ h: VoiceMode.Hotkey) -> String {
+        guard h.kind == "modkey", let k = modkeys.first(where: { $0.code == h.keyCode }) else { return h.label }
+        return L10n.t(k.label)
+    }
+
+    init(modeID: String) {
+        self.modeID = modeID
+        super.init(frame: .zero)
+        spacing = 8
+        rebuild()
+    }
+    required init?(coder: NSCoder) { fatalError("no xib") }
+
+    /// Режим из хранилища; удалённый встроенный (перевод) — его заводской вариант.
+    private var mode: VoiceMode? {
+        settings.voiceModes.first { $0.id == modeID } ?? VoiceMode.builtins.first { $0.id == modeID }
+    }
+
+    private func changed() { GlobeKey.reconcileVoice(); rebuild(); onChange?() }
+
+    private func rebuild() {
+        guard let m = mode else { return }
+        arrangedSubviews.forEach { $0.removeFromSuperview() }
+        let mk = Self.modkeys
+        var titles = [L10n.t("modes.noHotkeyItem")] + mk.map { L10n.t($0.label) }
+        var sel = 0
+        if let h = m.hotkey {
+            if h.kind == "modkey", let i = mk.firstIndex(where: { $0.code == h.keyCode }) { sel = i + 1 }
+            else { titles.append(Self.title(h)); sel = titles.count - 1 }
+        }
+        titles.append(L10n.t("modes.hotkeyRecord"))
+        addArrangedSubview(ActionPopup(titles, selected: sel) { [weak self] i in
+            guard let self else { return }
+            if i == 0 {
+                self.settings.voiceModes = self.settings.voiceModes.map { var x = $0; if x.id == m.id { x.hotkey = nil }; return x }
+                self.changed(); return
+            }
+            if i <= mk.count {
+                let k = mk[i - 1]
+                self.assign(.init(mode: m.hotkey?.mode ?? "key", keyCode: k.code,
+                                  mods: k.mask.rawValue, label: L10n.t(k.label), kind: "modkey"))
+                return
+            }
+            if i == titles.count - 1 {
+                self.rebuild()   // вернуть список к текущему значению, пока идёт запись
+                self.recorder.start(what: L10n.t("modes.hotkey") + " · " + m.title, slot: .voiceMode) { [weak self] code, mods, label in
+                    self?.assign(.init(mode: m.hotkey?.mode ?? "key", keyCode: code, mods: mods.rawValue, label: label))
+                }
+            }
+        })
+        guard let h = m.hotkey else { return }
+        let styles = ["key", "hold", "toggle"]
+        addArrangedSubview(ActionPopup(styles.map { L10n.t("modes.hkStyle.\($0)") },
+                                       selected: styles.firstIndex(of: h.mode) ?? 0) { [weak self] i in
+            guard let self else { return }
+            self.settings.voiceModes = self.settings.voiceModes.map { var x = $0; if x.id == m.id { x.hotkey?.mode = styles[i] }; return x }
+            self.changed()
+        })
+    }
+
+    /// Назначить хоткей. Занят другой функцией TextKit — отказ с объяснением;
+    /// занят другим режимом — снимаем у того (одно нажатие — один режим).
+    private func assign(_ hk: VoiceMode.Hotkey) {
+        guard let m = mode else { return }
+        if hk.kind == "modkey",
+           let busy = HotkeyGuard.ourBusy(mode: "modkey", keyCode: hk.keyCode, mods: hk.mods, excluding: .voiceMode) {
+            let a = NSAlert()
+            a.messageText = String(format: L10n.t("modes.hotkeyBusy"), hk.label, busy)
+            a.addButton(withTitle: "OK")
+            if let w = window { a.beginSheetModal(for: w) { _ in } } else { a.runModal() }
+            rebuild()
+            return
+        }
+        // Режим перевода могли удалить, а хоткей ему назначают из настроек голоса — возвращаем.
+        let list = settings.voiceModes.contains { $0.id == m.id } ? settings.voiceModes : settings.voiceModes + [m]
+        settings.voiceModes = list.map { var x = $0
+            if x.id == m.id { x.hotkey = hk }
+            else if let o = x.hotkey, o.keyCode == hk.keyCode, o.mods == hk.mods, o.kind == hk.kind { x.hotkey = nil }
+            return x }
+        changed()
+    }
 }

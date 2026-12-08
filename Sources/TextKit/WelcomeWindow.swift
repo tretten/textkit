@@ -64,8 +64,18 @@ final class WelcomeWindowController: NSWindowController, NSWindowDelegate {
         addWrap(stack, L10n.t("wel.menubar"), size: 12, color: .tertiaryLabelColor)
         addGap(stack, 10)
 
-        // ДОСТУПЫ — ставим ПЕРВЫМ: без Accessibility движок не стартует (тап активный → нужен доступ),
-        // авто-переключение и хоткеи не работают. Прецедент: у тестера не было доступа → «не работает».
+        // КЛАВИШИ — сразу под шапкой (автор 07.12.2026: «сразу спрашивай какие кнопки»).
+        addSection(stack, L10n.t("wel.keysTitle"))
+        addControlRow(stack, L10n.t("wel.key2short"), instantSwitchRow())    // переключение раскладки
+        addControlRow(stack, L10n.t("wel.key1short"), VoiceHotkeyControl())  // диктовка
+        addControlRow(stack, L10n.t("wel.key3short"), ModeHotkeyControl(modeID: VoiceMode.translateID))  // диктовка с переводом
+        addWrap(stack, L10n.t("wel.keysNote"), size: 11.5, color: .tertiaryLabelColor)
+        addGap(stack, 10)
+
+        // ДОСТУПЫ — вторые, но всё равно на первом экране: без Accessibility движок не стартует
+        // (тап активный → нужен доступ), авто-переключение и хоткеи не работают. Прецедент: у тестера
+        // не было доступа → «не работает». Первыми они были до 07.12.2026, пока автор не попросил
+        // начинать с выбора клавиш.
         addSection(stack, L10n.t("wel.permTitle"))
         addWrap(stack, L10n.t("wel.permBody"), size: 12.5, color: .secondaryLabelColor)
         let ax = addPermRow(stack, title: L10n.t("wel.permAxT"), sub: L10n.t("wel.permAxS"),
@@ -79,12 +89,6 @@ final class WelcomeWindowController: NSWindowController, NSWindowDelegate {
 
         addSection(stack, L10n.t("wel.canTitle"))
         for k in ["wel.can1", "wel.can2", "wel.can3", "wel.can4"] { addBullet(stack, L10n.t(k)) }
-        addGap(stack, 8)
-
-        addSection(stack, L10n.t("wel.keysTitle"))
-        addControlRow(stack, L10n.t("wel.key2short"), HotkeyControl())       // переключение раскладки
-        addControlRow(stack, L10n.t("wel.key1short"), VoiceHotkeyControl())  // диктовка
-        addWrap(stack, L10n.t("wel.keysNote"), size: 11.5, color: .tertiaryLabelColor)
         addGap(stack, 8)
 
         // Голос: предложить скачать модель прямо в онбординге.
@@ -304,6 +308,23 @@ final class WelcomeWindowController: NSWindowController, NSWindowDelegate {
     }
 
     /// Строка «подпись слева — контрол справа» (для хоткей-контролов в онбординге).
+    /// «[комбинация ▾] [тумблер]» мгновенного переключения; включение идёт тем же путём, что в настройках.
+    /// Выбор комбинации при выключенном режиме включает его: выбранная кнопка, которая ничего не делает, — ловушка.
+    private func instantSwitchRow() -> NSView {
+        let combo = InstantSwitchControl()
+        weak var sw: NSSwitch?
+        let toggle = ActionSwitch(AppSettings.shared.instantSwitchEnabled) { on in
+            if !InstantSwitchControl.setEnabled(on) { sw?.state = .off }
+        }
+        sw = toggle
+        combo.onChange = {
+            guard !AppSettings.shared.instantSwitchEnabled else { return }
+            sw?.state = InstantSwitchControl.setEnabled(true) ? .on : .off
+        }
+        let r = NSStackView(views: [combo, toggle]); r.spacing = 10; r.alignment = .centerY
+        return r
+    }
+
     private func addControlRow(_ s: NSStackView, _ label: String, _ control: NSView) {
         let l = NSTextField(labelWithString: label); l.font = .systemFont(ofSize: 13); l.textColor = .labelColor
         l.lineBreakMode = .byTruncatingTail

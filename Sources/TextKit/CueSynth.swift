@@ -54,49 +54,6 @@ enum CueSynth {
     /// смысла из языка в язык». Отличается от двухтонового «тук-тук» конвертации и записи.
     static let translateData: Data = makeTriTone(330, 415, 523)                      // до-ми-соль ↗ мажор
 
-    // ── Пасхалка: «мяу» по ПЯТИкратному клику на версию (одиночный — ничего) ──
-    private static var eggCount = 0
-    private static var eggLast = Date.distantPast
-    /// Засчитать клик по версии. Серия из 5 (без пауз >1.5с) → «мяу».
-    static func versionTap() {
-        let now = Date()
-        if now.timeIntervalSince(eggLast) > 1.5 { eggCount = 0 }
-        eggLast = now
-        eggCount += 1
-        if eggCount >= 5 { eggCount = 0; playMeow() }
-    }
-
-    static let meowData: Data = makeMeow()
-    private static var meowSound: NSSound?   // удерживаем, иначе оборвётся
-    static func playMeow() {
-        meowSound?.stop()
-        meowSound = Sounds.play(NSSound(data: meowData), volume: 0.7)
-    }
-
-    /// Синтез «мяу»: фундамент скользит вверх-вниз (ме-оу), 4 гармоники + вибрато,
-    /// огибающая attack/release. Не настоящий кот, но узнаваемо-милый писк.
-    private static func makeMeow() -> Data {
-        let sr = sampleRate, dur = 0.42
-        let n = Int(sr * dur)
-        var s: [Int16] = []; s.reserveCapacity(n)
-        let harm: [Double] = [1.0, 0.5, 0.28, 0.12]
-        var phase = 0.0
-        for i in 0..<n {
-            let t = Double(i) / sr, x = t / dur
-            let f0base = x < 0.45 ? 480 + (760 - 480) * (x / 0.45)
-                                  : 760 + (500 - 760) * ((x - 0.45) / 0.55)
-            let vib = 1.0 + 0.03 * sin(2.0 * .pi * 6.0 * t)
-            phase += 2.0 * .pi * f0base * vib / sr
-            var v = 0.0
-            for (k, a) in harm.enumerated() { v += a * sin(phase * Double(k + 1)) }
-            v /= 1.9
-            let env = min(1.0, t / 0.02) * max(0.0, min(1.0, (dur - t) / 0.09))
-            v *= env * 0.5
-            s.append(Int16(max(-1.0, min(1.0, v)) * 32_767))
-        }
-        return wav(s)
-    }
-
     private static func makeTwoTone(_ f1: Double, _ f2: Double) -> Data {
         var s: [Int16] = []
         appendTone(&s, f1, toneDur)
