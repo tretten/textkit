@@ -275,8 +275,8 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
     <key>CFBundleName</key>            <string>TextKit</string>
     <key>CFBundleDisplayName</key>     <string>TextKit</string>
     <key>CFBundleIdentifier</key>      <string>app.textkit</string>
-    <key>CFBundleVersion</key>         <string>0.5</string>
-    <key>CFBundleShortVersionString</key> <string>0.5</string>
+    <key>CFBundleVersion</key>         <string>0.6</string>
+    <key>CFBundleShortVersionString</key> <string>0.6</string>
     <!-- Штамп сборки: подставляется ниже (sed по __BUILD_STAMP__). Логируется при запуске, чтобы по
          логу было ВИДНО, какую именно сборку гоняем. Прецедент 21.07: диагностировали баг по логу
          процесса, стартовавшего на 11 минут РАНЬШЕ пересборки, — то есть по коду без свежих правок. -->

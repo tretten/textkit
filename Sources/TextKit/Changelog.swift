@@ -50,6 +50,22 @@ enum Changelog {
     }
 
     static let releases: [Release] = [
+        // 0.6 «Binturong» — настройки по задачам и автообновление.
+        Release(version: "0.6",
+            ru: [
+                "TextKit теперь обновляется сам: раз в сутки проверяет новую версию, если вы разрешили. Проверить вручную можно в меню TextKit и в «О программе». Это четвёртый случай, когда приложение выходит в сеть.",
+                "Настройки разложены по задачам: семь разделов вместо девяти. Перевод выделенного текста стоит первым в «Тексте и переводе», перевод диктовки — отдельным блоком в «Голосовом наборе», история и доступ — в «Приватности».",
+                "Окно приветствия сразу спрашивает, какими кнопками переключать раскладку, диктовать и диктовать с переводом.",
+                "На новых установках раскладка по 🌐 переключается без задержки, если вы не назначили на 🌐 что-то своё.",
+                "Когда значок TextKit есть в Dock, в строке меню появились обычные меню: TextKit, Файл, Правка, Окно.",
+            ],
+            en: [
+                "TextKit now updates itself: once a day it checks for a new version, if you allow it. You can check by hand in the TextKit menu and in About. This is the fourth case when the app goes online.",
+                "Settings are grouped by task: seven sections instead of nine. Translating selected text comes first in Text & Translation, dictation translation has its own block in Voice input, history and access live in Privacy.",
+                "The welcome window asks right away which keys switch the layout, start dictation and start dictation with translation.",
+                "On new installs the 🌐 key switches the layout without the delay, unless you have given 🌐 another job.",
+                "When TextKit shows in the Dock, the menu bar has the usual menus: TextKit, File, Edit, Window.",
+            ]),
         // 0.5 «Kinkajou» — первая версия TextKit.
         Release(version: "0.5",
             ru: [
